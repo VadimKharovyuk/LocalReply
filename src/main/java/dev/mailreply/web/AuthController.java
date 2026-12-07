@@ -46,7 +46,7 @@ public class AuthController {
         }
         try {
             auth.handleCallback(code, state);
-            return "redirect:/?authorized=1";
+            return "redirect:/app?authorized=1";
         } catch (Exception e) {
             log.warn("Google OAuth callback failed: {}", e.getMessage());
             return redirectWithError(e.getMessage());
@@ -55,6 +55,6 @@ public class AuthController {
 
     private static String redirectWithError(String message) {
         String safeMessage = message == null || message.isBlank() ? "Unknown authorization error" : message;
-        return "redirect:/?error=" + URLEncoder.encode(safeMessage, StandardCharsets.UTF_8);
+        return "redirect:/app?error=" + URLEncoder.encode(safeMessage, StandardCharsets.UTF_8);
     }
 }
