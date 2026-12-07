@@ -8,7 +8,8 @@ import { loadModels, rememberSelectedModel } from "./models.js";
 import { loadInbox, renderInbox } from "./inbox.js";
 import { analyze, cancelAnalyze, restoreJob } from "./jobs.js";
 import { copyDraft, generateReply } from "./reply.js";
-import { sendChatQuestion } from "./chat.js";
+import { askActions, sendChatQuestion } from "./chat.js";
+import { hideDigest, showDigest } from "./digest.js";
 
 async function init() {
     setUnauthorizedHandler(handleUnauthorized);
@@ -41,6 +42,10 @@ async function init() {
         event.preventDefault();
         sendChatQuestion();
     });
+    $("actionsBtn").addEventListener("click", askActions);
+    $("digestBtn").addEventListener("click", showDigest);
+    $("digestHours").addEventListener("change", showDigest);
+    $("digestClose").addEventListener("click", hideDigest);
     $("modelSelect").addEventListener("change", rememberSelectedModel);
 
     state.voiceInput = createVoiceInput({

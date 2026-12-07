@@ -22,7 +22,8 @@ export const state = {
     models: [],
     defaultModel: "",
     selectedModel: "",
-    voiceInput: null
+    voiceInput: null,
+    chatHistory: []
 };
 
 export const $ = (id) => document.getElementById(id);

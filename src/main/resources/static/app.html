@@ -42,6 +42,7 @@
         <div class="sidebar-head">
             <button id="refreshBtn" type="button">Оновити</button>
             <button id="analyzeBtn" class="primary" type="button">Проаналізувати нові</button>
+            <button id="digestBtn" type="button">Зведення</button>
         </div>
         <div class="filter-row">
             <label for="categoryFilter">Фільтр</label>
@@ -68,6 +69,19 @@
     </aside>
 
     <section class="workspace">
+        <div id="digestPanel" class="panel digest-panel" hidden>
+            <div class="digest-head">
+                <h2>Зведення</h2>
+                <select id="digestHours" aria-label="Період зведення">
+                    <option value="24" selected>За добу</option>
+                    <option value="72">За 3 дні</option>
+                    <option value="168">За 7 днів</option>
+                </select>
+                <button id="digestClose" class="ghost" type="button">Закрити</button>
+            </div>
+            <div id="digestBody" class="digest-body"></div>
+        </div>
+
         <div class="panel thread">
             <div class="thread-head">
                 <h2 id="threadSubject">Оберіть лист</h2>
@@ -133,6 +147,9 @@
             <h2>Діалог з ботом</h2>
             <div id="chatMessages" class="chat-messages">
                 <div class="empty">Оберіть лист і поставте запитання нижче.</div>
+            </div>
+            <div class="chat-quick">
+                <button id="actionsBtn" class="ghost" type="button">Що від мене потрібно?</button>
             </div>
             <form id="chatForm" class="chat-input-row">
                 <input id="chatInput" type="text" autocomplete="off" placeholder="Ваше запитання до листа…" />

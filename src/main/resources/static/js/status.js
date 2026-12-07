@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { setBanner, updateAnalyzeControls, withBusy } from "./ui.js";
 import { resetJobState } from "./jobs.js";
 import { resetWorkspace } from "./inbox.js";
+import { hideDigest } from "./digest.js";
 
 export function applyStatus(status) {
     state.authorized = Boolean(status.authorized);
@@ -51,6 +52,7 @@ export async function logout() {
         resetJobState();
         const status = await api("/auth/logout", { method: "POST" });
         resetWorkspace();
+        hideDigest();
         applyStatus(status);
         setBanner("Gmail відключено. Тепер можна увійти з іншим акаунтом.", "success");
     });
