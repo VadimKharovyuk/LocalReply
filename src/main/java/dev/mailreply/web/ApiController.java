@@ -9,8 +9,12 @@ import dev.mailreply.dto.ModelsDto;
 import dev.mailreply.dto.ReplyDraft;
 import dev.mailreply.dto.ReplyRequest;
 import dev.mailreply.dto.StatusDto;
+import dev.mailreply.dto.ThreadChatRequest;
+import dev.mailreply.dto.ThreadChatResponse;
 import dev.mailreply.dto.ThreadView;
+import dev.mailreply.dto.ThreadMessage;
 import dev.mailreply.llm.OllamaClient;
+import java.util.Objects;
 import dev.mailreply.mail.GmailClient;
 import dev.mailreply.mail.GoogleAuthService;
 import dev.mailreply.mapper.MailTriageMapper;
@@ -122,4 +126,83 @@ public class ApiController {
         Tone tone = request.tone() == null ? Tone.NEUTRAL : request.tone();
         return replies.generate(id, request.notes(), tone, request.language(), request.model());
     }
+
+    /**
+     * Sends a chat message about a thread and gets an answer based on the thread content.
+     * The bot uses only the thread data (no invented facts). If information is missing,
+     * it returns it in missingInfo.
+     */
+    @PostMapping("/threads/{id}/chat")
+    public ThreadChatResponse chat(@PathVariable String id, @RequestBody ThreadChatRequest request) {
+        ThreadView thread = gmail.getThread(id);
+        if (thread.messages().isEmpty()) {
+            throw new IllegalArgumentException("Thread " + id + " has no messages");
+        }
+        String model = props.ollama().model();
+
+        String system = """
+                You are a helpful assistant that answers questions based strictly on the
+                email thread inside <thread>. Use only facts found there. If information is
+                missing, do not guess: put a short question in missing_info and insert [clarify]
+                in the answer text. Write concisely, in the language of the last message.
+                """;
+
+        String history = "";
+        int budget = props.inbox().maxThreadChars();
+        List<ThreadMessage> messages = thread.messages();
+        if (budget > 0 && !messages.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            int used = 0;
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                ThreadMessage message = messages.get(i);
+                String block = String.format("[%s] %s (%s):\n%s\n",
+                        message.date(),
+                        message.fromMe() ? "ME" : message.fromName(),
+                        message.fromMe() ? "me" : "other party",
+                        message.text());
+                if (used + block.length() > budget && sb.length() > 0) {
+                    break;
+                }
+                sb.insert(0, block);
+                used += block.length();
+            }
+            history = sb.toString();
+        }
+
+        String userPrompt = """
+                <thread>
+                From: %s <%s>
+                Subject: %s
+                
+                %s
+                </thread>
+                
+                Question: %s
+                """.formatted(
+                Objects.toString(thread.messages().get(thread.messages().size() - 1).fromName(), ""),
+                Objects.toString(thread.messages().get(thread.messages().size() - 1).fromEmail(), ""),
+                Objects.toString(thread.subject(), ""),
+                history,
+                request.message());
+
+        String answer = ollama.chatJson(model, system, userPrompt, null, String.class, 500);
+        if (answer == null || answer.isBlank()) {
+            answer = "Не вдалося отримати відповідь з моделі.";
+        }
+
+        // Simple extraction of missing_info if the answer contains [clarify]
+        String[] missingInfo = new String[0];
+        if (answer.contains("[clarify]")) {
+            int idx = answer.indexOf("[clarify]");
+            String before = answer.substring(0, idx).trim();
+            String after = answer.substring(idx + 9).trim();
+            String combined = before + " " + after;
+            missingInfo = combined.isEmpty() ? new String[0] : new String[]{combined};
+            // Remove [clarify] from the final answer
+            answer = answer.replace("[clarify]", "").trim();
+        }
+
+        return new ThreadChatResponse(answer, missingInfo, model);
+    }
 }
+
