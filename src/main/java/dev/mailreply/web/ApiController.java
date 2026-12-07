@@ -2,6 +2,7 @@ package dev.mailreply.web;
 
 import dev.mailreply.config.AppProperties;
 import dev.mailreply.domain.Tone;
+import dev.mailreply.dto.AnalyzeJobDto;
 import dev.mailreply.dto.AnalyzeRequest;
 import dev.mailreply.dto.MailTriageDto;
 import dev.mailreply.dto.ModelsDto;
@@ -13,6 +14,7 @@ import dev.mailreply.llm.OllamaClient;
 import dev.mailreply.mail.GmailClient;
 import dev.mailreply.mail.GoogleAuthService;
 import dev.mailreply.mapper.MailTriageMapper;
+import dev.mailreply.service.AnalyzeJobService;
 import dev.mailreply.service.ReplyService;
 import dev.mailreply.service.TriageService;
 import jakarta.validation.Valid;
@@ -35,6 +37,7 @@ public class ApiController {
     private final GoogleAuthService auth;
     private final GmailClient gmail;
     private final TriageService triage;
+    private final AnalyzeJobService analyzeJobs;
     private final ReplyService replies;
     private final MailTriageMapper mapper;
     private final OllamaClient ollama;
@@ -43,6 +46,7 @@ public class ApiController {
     public ApiController(GoogleAuthService auth,
                          GmailClient gmail,
                          TriageService triage,
+                         AnalyzeJobService analyzeJobs,
                          ReplyService replies,
                          MailTriageMapper mapper,
                          OllamaClient ollama,
@@ -50,6 +54,7 @@ public class ApiController {
         this.auth = auth;
         this.gmail = gmail;
         this.triage = triage;
+        this.analyzeJobs = analyzeJobs;
         this.replies = replies;
         this.mapper = mapper;
         this.ollama = ollama;
@@ -67,6 +72,7 @@ public class ApiController {
      */
     @PostMapping("/auth/logout")
     public StatusDto logout() {
+        analyzeJobs.cancelCurrent();
         auth.logout();
         gmail.forgetSession();
         triage.clearCache();
@@ -84,9 +90,26 @@ public class ApiController {
     }
 
     @PostMapping("/inbox/analyze")
-    public List<MailTriageDto> analyze(@RequestBody(required = false) AnalyzeRequest request) {
-        String model = request == null ? null : request.model();
-        return mapper.toDto(triage.analyzeNew(model));
+    public AnalyzeJobDto analyze(@RequestBody(required = false) AnalyzeRequest request) {
+        return analyzeJobs.start(request == null ? null : request.model());
+    }
+
+    /**
+     * Latest analysis run so the UI can resume polling after a page reload.
+     */
+    @GetMapping("/inbox/analyze")
+    public AnalyzeJobDto analyzeLatest() {
+        return analyzeJobs.latest();
+    }
+
+    @GetMapping("/inbox/analyze/{jobId}")
+    public AnalyzeJobDto analyzeStatus(@PathVariable String jobId) {
+        return analyzeJobs.get(jobId);
+    }
+
+    @PostMapping("/inbox/analyze/{jobId}/cancel")
+    public AnalyzeJobDto cancelAnalyze(@PathVariable String jobId) {
+        return analyzeJobs.cancel(jobId);
     }
 
     @GetMapping("/threads/{id}")

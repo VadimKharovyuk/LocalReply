@@ -17,7 +17,7 @@ class PrefilterTest {
     private final Prefilter prefilter = new Prefilter(new AppProperties(
             new AppProperties.Google(Path.of("client.json"), Path.of("tokens")),
             new AppProperties.Ollama("http://localhost:11434", "test", false, 1024, Duration.ofSeconds(5)),
-            new AppProperties.Inbox("in:inbox", 10, 1000, 3000),
+            new AppProperties.Inbox("in:inbox", 10, 1000, 3000, 5),
             new AppProperties.Prefilter(List.of("dofollow"), List.of("spam@example.com"))));
 
     @Test

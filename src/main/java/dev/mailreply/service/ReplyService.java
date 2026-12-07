@@ -21,6 +21,11 @@ import java.util.Objects;
 @Service
 public class ReplyService {
 
+    /**
+     * A reply draft is a few paragraphs; this cap keeps generation predictable.
+     */
+    private static final int MAX_OUTPUT_TOKENS = 700;
+
     private static final String SYSTEM = """
             You help the user write email replies.
 
@@ -98,7 +103,8 @@ public class ReplyService {
                 effectiveTone.label(),
                 effectiveLanguage);
 
-        ReplyDraft draft = ollama.chatJson(model, SYSTEM, userPrompt, SCHEMA, ReplyDraft.class);
+        ReplyDraft draft = ollama.chatJson(model, SYSTEM, userPrompt, SCHEMA, ReplyDraft.class,
+                MAX_OUTPUT_TOKENS);
         if (draft == null) {
             throw new LlmException("Model returned an empty reply draft");
         }

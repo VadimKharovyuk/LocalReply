@@ -6,9 +6,6 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -20,10 +17,27 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "mail_triage")
-@Getter
-@Setter
-@NoArgsConstructor
 public class MailTriage {
+
+    public MailTriage() {
+    }
+
+    public MailTriage(String threadId, String lastMessageId, String fromName, String fromEmail,
+                      String subject, String model, Instant receivedAt, Instant analyzedAt,
+                      Category category, int priority, boolean needsReply, String summary) {
+        this.threadId = threadId;
+        this.lastMessageId = lastMessageId;
+        this.fromName = fromName;
+        this.fromEmail = fromEmail;
+        this.subject = subject;
+        this.model = model;
+        this.receivedAt = receivedAt;
+        this.analyzedAt = analyzedAt;
+        this.category = category;
+        this.priority = priority;
+        this.needsReply = needsReply;
+        this.summary = summary;
+    }
 
     @Id
     @Column(length = 255, nullable = false)
@@ -61,4 +75,104 @@ public class MailTriage {
 
     @Column(length = 1500)
     private String summary;
+
+// Getters
+
+    public String getThreadId() {
+        return threadId;
+    }
+
+    public String getLastMessageId() {
+        return lastMessageId;
+    }
+
+    public String getFromName() {
+        return fromName;
+    }
+
+    public String getFromEmail() {
+        return fromEmail;
+    }
+
+    public String getSubject() {
+        return subject;
+    }
+
+    public String getModel() {
+        return model;
+    }
+
+    public Instant getReceivedAt() {
+        return receivedAt;
+    }
+
+    public Instant getAnalyzedAt() {
+        return analyzedAt;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public int getPriority() {
+        return priority;
+    }
+
+    public boolean isNeedsReply() {
+        return needsReply;
+    }
+
+    public String getSummary() {
+        return summary;
+    }
+
+// Setters
+
+    public void setThreadId(String threadId) {
+        this.threadId = threadId;
+    }
+
+    public void setLastMessageId(String lastMessageId) {
+        this.lastMessageId = lastMessageId;
+    }
+
+    public void setFromName(String fromName) {
+        this.fromName = fromName;
+    }
+
+    public void setFromEmail(String fromEmail) {
+        this.fromEmail = fromEmail;
+    }
+
+    public void setSubject(String subject) {
+        this.subject = subject;
+    }
+
+    public void setModel(String model) {
+        this.model = model;
+    }
+
+    public void setReceivedAt(Instant receivedAt) {
+        this.receivedAt = receivedAt;
+    }
+
+    public void setAnalyzedAt(Instant analyzedAt) {
+        this.analyzedAt = analyzedAt;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
+    public void setNeedsReply(boolean needsReply) {
+        this.needsReply = needsReply;
+    }
+
+    public void setSummary(String summary) {
+        this.summary = summary;
+    }
 }

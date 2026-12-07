@@ -137,6 +137,45 @@
             border-bottom: 1px solid var(--line);
             flex-wrap: wrap;
         }
+        .filter-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--line);
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+        .filter-row select {
+            flex: 1;
+            min-width: 0;
+            width: auto;
+            padding: 5px 8px;
+            font-size: 12.5px;
+            background: var(--panel-2);
+            color: var(--text);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+        }
+        .filter-row select:focus { border-color: var(--accent); }
+        .filter-count { white-space: nowrap; font-size: 12px; }
+        .analyze-progress {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+        }
+        .analyze-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+        .analyze-row .count { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .analyze-bar { height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; border: 1px solid var(--line); }
+        .analyze-bar-fill { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .35s ease; }
+        .analyze-current { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cancel-btn { padding: 2px 9px; font-size: 12px; border-radius: 999px; }
+        @media (prefers-reduced-motion: reduce) {
+            .analyze-bar-fill { transition: none; }
+        }
         button, .button {
             appearance: none;
             border: 1px solid var(--line);
@@ -363,6 +402,27 @@
             <button id="refreshBtn" type="button">Оновити</button>
             <button id="analyzeBtn" class="primary" type="button">Проаналізувати нові</button>
         </div>
+        <div class="filter-row">
+            <label for="categoryFilter">Фільтр</label>
+            <select id="categoryFilter" aria-label="Фільтр листів за категорією">
+                <option value="ALL" selected>Усі (за датою)</option>
+                <option value="CLIENT">Клієнти</option>
+                <option value="NEEDS_REPLY">Потрібна відповідь</option>
+                <option value="INFO">Інформація</option>
+                <option value="OUTREACH_SPAM">Спам / outreach</option>
+                <option value="OTHER">Інше</option>
+            </select>
+            <span id="filterCount" class="filter-count"></span>
+        </div>
+        <div id="analyzeProgress" class="analyze-progress" hidden aria-live="polite">
+            <div class="analyze-row">
+                <span id="analyzeText">Готую список листів…</span>
+                <span id="analyzeCount" class="count"></span>
+                <button id="cancelAnalyzeBtn" class="cancel-btn" type="button">Скасувати</button>
+            </div>
+            <div class="analyze-bar"><div id="analyzeBar" class="analyze-bar-fill"></div></div>
+            <div id="analyzeCurrent" class="analyze-current" hidden></div>
+        </div>
         <div id="mailList" class="mail-list"></div>
     </aside>
 
@@ -447,6 +507,11 @@
         authorized: false,
         configured: false,
         busy: false,
+        analyzing: false,
+        cancelling: false,
+        jobId: null,
+        jobTimer: null,
+        filter: "ALL",
         currentThreadId: null,
         items: [],
         models: [],
@@ -512,10 +577,16 @@
         $("authPanel").hidden = state.authorized;
         $("workspace").hidden = !state.authorized;
         if (!state.authorized) {
+            stopJobPolling();
+            state.analyzing = false;
+            state.cancelling = false;
+            state.jobId = null;
+            $("analyzeProgress").hidden = true;
             $("authHint").textContent = state.configured
                 ? "Файл client_secret.json знайдено. Потрібна авторизація Google."
                 : "Файл credentials/client_secret.json не знайдено — дивіться README.";
         }
+        updateAnalyzeControls();
     }
 
     async function loadStatus() {
@@ -596,10 +667,54 @@
         renderInbox();
     }
 
+    function createMailItem(item) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.threadId = item.threadId;
+        button.addEventListener("click", () => openThread(item.threadId));
+
+        const top = document.createElement("div");
+        top.className = "mail-top";
+
+        const priority = document.createElement("span");
+        priority.className = "priority p" + item.priority;
+        priority.textContent = "P" + item.priority;
+
+        const category = document.createElement("span");
+        category.className = "cat";
+        category.textContent = CATEGORY_LABELS[item.category] || item.category || "—";
+
+        const date = document.createElement("span");
+        date.className = "date";
+        date.textContent = formatDate(item.receivedAt);
+
+        top.append(priority, category, date);
+
+        const from = document.createElement("div");
+        from.className = "mail-from";
+        from.textContent = item.fromName || item.fromEmail || "(невідомий відправник)";
+
+        const subject = document.createElement("div");
+        subject.className = "mail-subject";
+        subject.textContent = item.subject || "(без теми)";
+
+        const summary = document.createElement("div");
+        summary.className = "mail-summary";
+        summary.textContent = item.summary || "";
+
+        button.append(top, from, subject, summary);
+        return button;
+    }
+
     function renderInbox() {
         const list = $("mailList");
-        list.replaceChildren();
+        const visible = state.filter === "ALL"
+            ? state.items
+            : state.items.filter((item) => item.category === state.filter);
+        $("filterCount").textContent = visible.length + " із " + state.items.length;
+
         if (state.items.length === 0) {
+            list.replaceChildren();
             const empty = document.createElement("div");
             empty.className = "empty";
             empty.textContent = "Кеш порожній. Натисніть «Проаналізувати нові» — локальна модель може думати кілька хвилин.";
@@ -607,49 +722,45 @@
             return;
         }
 
-        for (const item of state.items) {
-            const button = document.createElement("button");
-            button.type = "button";
+        if (visible.length === 0) {
+            list.replaceChildren();
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "У цій категорії листів немає.";
+            list.append(empty);
+            return;
+        }
+
+        // Keep existing nodes and only insert new ones: polling every 1.5 s must not
+        // rebuild the list, reset its scroll or steal focus while the user is reading.
+        const existing = new Map();
+        for (const node of Array.from(list.children)) {
+            if (node.dataset && node.dataset.threadId) {
+                existing.set(node.dataset.threadId, node);
+            } else {
+                node.remove();
+            }
+        }
+
+        const seen = new Set();
+        for (const item of visible) {
+            seen.add(item.threadId);
+            const button = existing.get(item.threadId) || createMailItem(item);
             button.className = "mail-item" + (item.threadId === state.currentThreadId ? " selected" : "");
-            button.addEventListener("click", () => openThread(item.threadId));
-
-            const top = document.createElement("div");
-            top.className = "mail-top";
-
-            const priority = document.createElement("span");
-            priority.className = "priority p" + item.priority;
-            priority.textContent = "P" + item.priority;
-
-            const category = document.createElement("span");
-            category.className = "cat";
-            category.textContent = CATEGORY_LABELS[item.category] || item.category || "—";
-
-            const date = document.createElement("span");
-            date.className = "date";
-            date.textContent = formatDate(item.receivedAt);
-
-            top.append(priority, category, date);
-
-            const from = document.createElement("div");
-            from.className = "mail-from";
-            from.textContent = item.fromName || item.fromEmail || "(невідомий відправник)";
-
-            const subject = document.createElement("div");
-            subject.className = "mail-subject";
-            subject.textContent = item.subject || "(без теми)";
-
-            const summary = document.createElement("div");
-            summary.className = "mail-summary";
-            summary.textContent = item.summary || "";
-
-            button.append(top, from, subject, summary);
             list.append(button);
+        }
+        for (const [threadId, node] of existing) {
+            if (!seen.has(threadId)) {
+                node.remove();
+            }
         }
     }
 
     function resetWorkspace() {
         state.items = [];
         state.currentThreadId = null;
+        state.filter = "ALL";
+        $("categoryFilter").value = "ALL";
         renderInbox();
 
         $("threadSubject").textContent = "Оберіть лист";
@@ -670,6 +781,11 @@
             voiceInput.stop();
         }
         await withBusy("Відключаю Gmail…", async () => {
+            stopJobPolling();
+            state.analyzing = false;
+            state.cancelling = false;
+            state.jobId = null;
+            $("analyzeProgress").hidden = true;
             const status = await api("/auth/logout", { method: "POST" });
             resetWorkspace();
             applyStatus(status);
@@ -731,19 +847,162 @@
         container.scrollTop = 0;
     }
 
+    function updateAnalyzeControls() {
+        $("analyzeBtn").disabled = state.busy || state.analyzing;
+        $("cancelAnalyzeBtn").disabled = !state.analyzing || state.cancelling;
+        $("generateBtn").disabled = state.busy || state.analyzing;
+    }
+
+    function renderJob(job) {
+        const box = $("analyzeProgress");
+        if (!job || job.status !== "RUNNING") {
+            box.hidden = true;
+            return;
+        }
+        box.hidden = false;
+
+        const total = job.batchTotal || 0;
+        const processed = job.processed || 0;
+        $("analyzeBar").style.width = total > 0
+            ? Math.min(100, Math.round((processed / total) * 100)) + "%"
+            : "8%";
+        $("analyzeText").textContent = total > 0
+            ? "Аналізую " + processed + " з " + total
+            : "Готую список листів…";
+
+        const parts = [];
+        if (job.totalNew > 0) {
+            parts.push("нових: " + job.totalNew);
+        }
+        if (job.batchTotal > 0) {
+            parts.push("готово: " + job.analyzed);
+        }
+        if (job.remaining > 0) {
+            parts.push("у наступний раз: " + job.remaining);
+        }
+        $("analyzeCount").textContent = parts.join(" · ");
+
+        $("analyzeCurrent").hidden = !job.current;
+        $("analyzeCurrent").textContent = job.current ? "Зараз: " + job.current : "";
+        updateAnalyzeControls();
+    }
+
+    function stopJobPolling() {
+        if (state.jobTimer) {
+            clearTimeout(state.jobTimer);
+            state.jobTimer = null;
+        }
+    }
+
+    function finishJob(job) {
+        stopJobPolling();
+        state.analyzing = false;
+        state.cancelling = false;
+        state.jobId = null;
+        $("analyzeProgress").hidden = true;
+        updateAnalyzeControls();
+
+        if (job.status === "DONE") {
+            if (job.totalNew === 0) {
+                setBanner("Нових листів для аналізу немає.", "success");
+                return;
+            }
+            let message = "Проаналізовано " + job.analyzed + " з " + job.batchTotal
+                + " тредів (" + job.model + ").";
+            if (job.remaining > 0) {
+                message += " Залишилось " + job.remaining
+                    + " — натисніть «Проаналізувати нові» ще раз.";
+            }
+            setBanner(message, "success");
+        } else if (job.status === "CANCELLED") {
+            setBanner("Аналіз скасовано. Уже оброблені листи збережено.", "success");
+        } else {
+            setBanner("Не вдалося завершити аналіз: " + (job.error || "невідома помилка"));
+        }
+    }
+
+    async function pollJob(jobId) {
+        if (state.jobId !== jobId) return;
+        try {
+            const job = await api("/inbox/analyze/" + encodeURIComponent(jobId));
+            if (state.jobId !== jobId) return;
+            await loadInbox();
+            renderJob(job);
+            if (job.status === "RUNNING") {
+                state.jobTimer = setTimeout(() => pollJob(jobId), 1500);
+            } else {
+                finishJob(job);
+            }
+        } catch (error) {
+            stopJobPolling();
+            state.analyzing = false;
+            state.cancelling = false;
+            state.jobId = null;
+            $("analyzeProgress").hidden = true;
+            updateAnalyzeControls();
+            setBanner(error.message || "Не вдалося отримати стан аналізу.");
+        }
+    }
+
     async function analyze() {
-        if (state.busy) return;
-        await withBusy("Аналізую нові треди локальною моделлю… Це може зайняти кілька хвилин.", async () => {
-            const analyzed = await api("/inbox/analyze", {
+        if (state.busy || state.analyzing) return;
+        state.analyzing = true;
+        state.cancelling = false;
+        state.jobId = null;
+        setBanner("");
+        renderJob({ status: "RUNNING", batchTotal: 0, totalNew: 0, processed: 0, analyzed: 0, remaining: 0 });
+        try {
+            const job = await api("/inbox/analyze", {
                 method: "POST",
                 body: JSON.stringify({ model: currentModel() })
             });
+            state.jobId = job.id;
             await loadInbox();
-            const count = analyzed ? analyzed.length : 0;
-            setBanner(count === 0
-                ? "Нових листів для аналізу немає."
-                : "Проаналізовано нових тредів: " + count + " (" + currentModel() + ").", "success");
-        });
+            renderJob(job);
+            if (job.status === "RUNNING") {
+                state.jobTimer = setTimeout(() => pollJob(job.id), 1200);
+            } else {
+                finishJob(job);
+            }
+        } catch (error) {
+            stopJobPolling();
+            state.analyzing = false;
+            state.jobId = null;
+            $("analyzeProgress").hidden = true;
+            updateAnalyzeControls();
+            setBanner(error.message);
+        }
+    }
+
+    async function cancelAnalyze() {
+        if (!state.analyzing || state.cancelling || !state.jobId) return;
+        state.cancelling = true;
+        updateAnalyzeControls();
+        $("analyzeText").textContent = "Скасовую після поточного листа…";
+        try {
+            await api("/inbox/analyze/" + encodeURIComponent(state.jobId) + "/cancel", {
+                method: "POST"
+            });
+        } catch (error) {
+            state.cancelling = false;
+            updateAnalyzeControls();
+            setBanner(error.message);
+        }
+    }
+
+    async function restoreJob() {
+        try {
+            const job = await api("/inbox/analyze");
+            if (job && job.status === "RUNNING") {
+                state.analyzing = true;
+                state.cancelling = false;
+                state.jobId = job.id;
+                renderJob(job);
+                state.jobTimer = setTimeout(() => pollJob(job.id), 600);
+            }
+        } catch (_) {
+            // Resuming is best-effort; the main UI keeps working.
+        }
     }
 
     async function generateReply() {
@@ -834,6 +1093,7 @@
                     element.disabled = false;
                 }
             });
+            updateAnalyzeControls();
         }
     }
 
@@ -867,6 +1127,11 @@
             }
         });
         $("analyzeBtn").addEventListener("click", analyze);
+        $("cancelAnalyzeBtn").addEventListener("click", cancelAnalyze);
+        $("categoryFilter").addEventListener("change", () => {
+            state.filter = $("categoryFilter").value;
+            renderInbox();
+        });
         $("generateBtn").addEventListener("click", generateReply);
         $("copyBtn").addEventListener("click", copyDraft);
         $("logoutBtn").addEventListener("click", logout);
@@ -896,6 +1161,7 @@
         await loadModels(status && status.model);
         if (status && status.authorized) {
             await withBusy("Завантажую кеш…", loadInbox);
+            await restoreJob();
         }
     }
 

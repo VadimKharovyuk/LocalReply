@@ -18,7 +18,8 @@ public record AppProperties(Google google, Ollama ollama, Inbox inbox, Prefilter
     public record Ollama(String baseUrl, String model, Boolean think, int numCtx, Duration timeout) {
     }
 
-    public record Inbox(String query, int maxMessages, int maxCharsPerMessage, int maxThreadChars) {
+    public record Inbox(String query, int maxMessages, int maxCharsPerMessage,
+                        int maxThreadChars, int analyzeBatchSize) {
     }
 
     public record Prefilter(List<String> spamKeywords, List<String> blockedSenders) {

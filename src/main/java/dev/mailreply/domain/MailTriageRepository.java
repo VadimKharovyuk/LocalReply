@@ -6,5 +6,8 @@ import java.util.List;
 
 public interface MailTriageRepository extends JpaRepository<MailTriage, String> {
 
-    List<MailTriage> findAllByOrderByPriorityDescReceivedAtDesc();
+    List<MailTriage> findAllByOrderByReceivedAtDescPriorityDesc();
+
+    /** Delete triage entries whose threadId is not in the given list (i.e. the user deleted them in Gmail). */
+    void deleteAllByThreadIdNotIn(List<String> threadIds);
 }

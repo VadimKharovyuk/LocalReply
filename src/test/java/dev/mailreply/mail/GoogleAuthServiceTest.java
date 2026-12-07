@@ -67,7 +67,7 @@ class GoogleAuthServiceTest {
         return new AppProperties(
                 new AppProperties.Google(tokensDir.resolve("client_secret.json"), tokensDir),
                 new AppProperties.Ollama("http://localhost:11434", "gemma3:4b", false, 4096, null),
-                new AppProperties.Inbox("in:inbox newer_than:7d", 50, 2000, 6000),
+                new AppProperties.Inbox("in:inbox newer_than:7d", 50, 2000, 6000, 20),
                 new AppProperties.Prefilter(null, null));
     }
 }

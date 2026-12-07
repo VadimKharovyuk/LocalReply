@@ -109,15 +109,32 @@ public class OllamaClient {
      */
     public <T> T chatJson(String model, String system, String user,
                           Map<String, Object> schema, Class<T> type) {
+        return chatJson(model, system, user, schema, type, 0);
+    }
+
+    /**
+     * Same as {@link #chatJson(String, String, String, Map, Class)}, but caps the number
+     * of generated tokens. A small {@code num_predict} keeps short tasks (triage) from
+     * rambling and noticeably reduces time and heat.
+     *
+     * @param maxTokens positive limit, or {@code 0} for the model default
+     */
+    public <T> T chatJson(String model, String system, String user,
+                          Map<String, Object> schema, Class<T> type, int maxTokens) {
         String effectiveModel = resolveModel(model);
+
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("temperature", TEMPERATURE);
+        options.put("num_ctx", Math.max(512, cfg.numCtx()));
+        if (maxTokens > 0) {
+            options.put("num_predict", maxTokens);
+        }
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", effectiveModel);
         body.put("stream", false);
         body.put("format", schema);
-        body.put("options", Map.of(
-                "temperature", TEMPERATURE,
-                "num_ctx", Math.max(512, cfg.numCtx())));
+        body.put("options", options);
         if (cfg.think() != null && supportsThinking(effectiveModel)) {
             body.put("think", cfg.think());
         }
