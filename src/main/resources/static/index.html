@@ -4,114 +4,121 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>LocalReply — локальний помічник для Gmail</title>
-    <style>
-        :root {
-            color-scheme: light dark;
-            --bg: #f5f6f8; --panel: #ffffff; --panel-2: #eef1f5; --text: #1d2433;
-            --muted: #667085; --line: #d8dee8; --accent: #2563eb; --accent-soft: #e8efff;
-            --shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
-            --radius: 12px;
-        }
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg: #10141c; --panel: #171d28; --panel-2: #1e2634; --text: #e6eaf2;
-                --muted: #9aa6ba; --line: #2c3647; --accent: #7aa2ff; --accent-soft: #1b2b4d;
-                --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.25);
-            }
-        }
-        * { box-sizing: border-box; }
-        body { margin: 0; background: var(--bg); color: var(--text);
-               font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-        .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-        header.top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
-        .logo { font-weight: 700; font-size: 20px; }
-        .btn { display: inline-block; padding: 10px 20px; border-radius: 8px; text-decoration: none;
-               font-weight: 600; border: 1px solid var(--line); color: var(--text); background: var(--panel); }
-        .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-        @media (prefers-color-scheme: dark) { .btn.primary { color: #10141c; } }
-        .hero { text-align: center; padding: 56px 0 40px; }
-        .hero h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.15; margin: 0 0 14px; }
-        .hero p { color: var(--muted); font-size: 18px; max-width: 640px; margin: 0 auto 26px; }
-        section { padding: 32px 0; }
-        h2 { font-size: 26px; margin: 0 0 18px; }
-        .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-        .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-                padding: 18px; box-shadow: var(--shadow); }
-        .card h3 { margin: 0 0 6px; font-size: 17px; }
-        .card p { margin: 0; color: var(--muted); font-size: 15px; }
-        .step { counter-increment: step; }
-        .step h3::before { content: counter(step); display: inline-flex; width: 28px; height: 28px;
-                           align-items: center; justify-content: center; border-radius: 50%;
-                           background: var(--accent-soft); color: var(--accent); margin-right: 10px; font-size: 15px; }
-        .steps { counter-reset: step; }
-        .cta { text-align: center; background: var(--panel-2); border-radius: var(--radius); padding: 36px 20px; }
-        footer { text-align: center; color: var(--muted); font-size: 14px; padding: 28px 0 40px; }
-        footer a { color: var(--muted); }
-    </style>
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/landing.css">
 </head>
 <body>
 <div class="wrap">
-    <header class="top">
-        <span class="logo">✉ LocalReply</span>
-        <a id="topBtn" class="btn primary" href="/app">Увійти</a>
+    <nav class="nav">
+        <span class="wordmark">LocalReply</span>
+        <div class="nav-links">
+            <a href="#features">Можливості</a>
+            <a href="#how">Як це працює</a>
+            <a href="#start">Як почати</a>
+            <a id="topBtn" class="button primary" href="/app">Увійти</a>
+        </div>
+    </nav>
+
+    <header class="hero">
+        <div>
+            <div class="eyebrow mono pulse ok">Працює локально · 127.0.0.1</div>
+            <h1>Пошта Gmail. Розбір і відповіді — на вашому комп’ютері.</h1>
+            <p>Локальна модель через Ollama сортує листи, робить короткі резюме та пише чернетки.
+               Жоден лист і жоден токен не залишає вашу машину.</p>
+            <div class="btn-row">
+                <a id="heroBtn" class="button primary" href="/app">Увійти</a>
+                <a class="button ghost" href="#how">Як це працює →</a>
+            </div>
+        </div>
+
+        <div class="frame" aria-hidden="true">
+            <div class="frame-bar">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                <span class="frame-title mono">localreply — inbox</span>
+                <span class="frame-title mono pulse">live</span>
+            </div>
+            <div class="tiles">
+                <div class="tile"><span class="label mono">Нових листів</span><div class="value">28</div>
+                    <svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="#a0ca92" stroke-width="1" vector-effect="non-scaling-stroke" points="0,32 15,28 30,30 45,20 60,24 75,12 100,8"/></svg></div>
+                <div class="tile"><span class="label mono">Потрібна відповідь</span><div class="value">6</div>
+                    <svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="#ee6018" stroke-width="1" vector-effect="non-scaling-stroke" points="0,10 20,14 35,12 55,22 70,26 85,24 100,32"/></svg></div>
+                <div class="tile"><span class="label mono">Спам відсіяно</span><div class="value">11</div>
+                    <svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="#a0ca92" stroke-width="1" vector-effect="non-scaling-stroke" points="0,30 25,26 40,28 60,18 80,16 100,10"/></svg></div>
+            </div>
+            <div class="mail-rows">
+                <div class="mail-row"><span class="mono tag hot">P5</span><span class="who">Клієнт · Підтвердження зустрічі у четвер</span><span class="mono tag">needs reply</span></div>
+                <div class="mail-row"><span class="mono tag">P3</span><span class="who">Бухгалтерія · Рахунок за листопад</span><span class="mono tag">info</span></div>
+                <div class="mail-row"><span class="mono tag good">P1</span><span class="who">Розсилка · Новини продукту</span><span class="mono tag">filtered</span></div>
+            </div>
+        </div>
     </header>
 
-    <div class="hero">
-        <h1>Розбір пошти Gmail і чернетки відповідей — повністю локально</h1>
-        <p>Локальна модель через Ollama сортує листи, робить короткі резюме та пише чернетки.
-           Жоден лист і жоден токен не залишає ваш комп’ютер.</p>
-        <a class="btn primary" href="/app">Увійти</a>
-        <a class="btn" href="#how">Як це працює</a>
+    <section class="block" id="features">
+        <div class="section-head">
+            <div class="eyebrow mono">Можливості</div>
+            <h2>Що вміє сервіс</h2>
+        </div>
+        <div class="cards">
+            <div class="card"><span class="idx mono">01</span><h3>Сортування листів</h3><p>Категорія, пріоритет 1–5, чи потрібна відповідь і коротке резюме для кожного треду.</p></div>
+            <div class="card"><span class="idx mono">02</span><h3>Чернетки відповідей</h3><p>Ви пишете нотатки — отримуєте чернетку в потрібному тоні. Якщо бракує фактів, бот запитає, а не вигадає.</p></div>
+            <div class="card"><span class="idx mono">03</span><h3>Чат по листу</h3><p>Ставте запитання до переписки й отримуйте відповіді лише на основі її змісту.</p></div>
+            <div class="card"><span class="idx mono">04</span><h3>Фоновий аналіз</h3><p>Треди з’являються в списку по мірі готовності, видно прогрес, прогін можна скасувати.</p></div>
+            <div class="card"><span class="idx mono">05</span><h3>Голосові нотатки</h3><p>Надиктовуйте нотатки до відповіді українською або російською.</p></div>
+            <div class="card"><span class="idx mono">06</span><h3>Будь-яка модель Ollama</h3><p>Оберіть встановлену чат-модель прямо в інтерфейсі.</p></div>
+        </div>
+    </section>
+
+    <section class="block" id="privacy">
+        <div class="section-head">
+            <div class="eyebrow mono">Приватність</div>
+            <h2>Нічого не залишає ваш комп’ютер</h2>
+        </div>
+        <div class="cards">
+            <div class="card"><h3>Тільки локально</h3><p>Застосунок слухає лише 127.0.0.1, аналіз виконує локальна модель.</p></div>
+            <div class="card"><h3>Gmail лише для читання</h3><p>Доступ <code>gmail.readonly</code>: сервіс не надсилає, не видаляє і не змінює листи.</p></div>
+            <div class="card"><h3>Мінімум у базі</h3><p>У локальній H2 — лише заголовки й резюме. Тіл листів немає. «Вийти» видаляє токени та кеш.</p></div>
+        </div>
+    </section>
+
+    <section class="block" id="how">
+        <div class="section-head">
+            <div class="eyebrow mono">Процес</div>
+            <h2>Як це працює</h2>
+        </div>
+        <div class="cards">
+            <div class="card"><span class="idx mono">01 / Завантаження</span><h3>Inbox через Gmail API</h3><p>Сервіс бере останні листи та групує їх за тредами.</p></div>
+            <div class="card"><span class="idx mono">02 / Відсів</span><h3>Без моделі</h3><p>Явний спам і outreach відсіюються за ключовими словами.</p></div>
+            <div class="card"><span class="idx mono">03 / Класифікація</span><h3>Локальна модель</h3><p>Категорія, пріоритет і резюме зберігаються в кеші.</p></div>
+            <div class="card"><span class="idx mono">04 / Відповідь</span><h3>Ви надсилаєте самі</h3><p>Копіюєте чернетку й надсилаєте зі своєї пошти вручну.</p></div>
+        </div>
+    </section>
+
+    <section class="block" id="start">
+        <div class="section-head">
+            <div class="eyebrow mono">Старт</div>
+            <h2>Як почати</h2>
+        </div>
+        <div class="cards">
+            <div class="card"><span class="idx mono">01</span><h3>Встановіть Ollama</h3><p>Завантажте чат-модель, наприклад невелику 3–4B.</p></div>
+            <div class="card"><span class="idx mono">02</span><h3>Налаштуйте Google</h3><p>Створіть OAuth-клієнт, увімкніть Gmail API і покладіть файл у <code>credentials/</code>.</p></div>
+            <div class="card"><span class="idx mono">03</span><h3>Увійдіть</h3><p>Дайте доступ лише для читання й запустіть аналіз.</p></div>
+        </div>
+    </section>
+
+    <div class="cta-wrap">
+        <div class="cta">
+            <div class="eyebrow mono pulse">Готові?</div>
+            <h2>Розберіть пошту за хвилини.</h2>
+            <a id="ctaBtn" class="button" href="/app">Увійти</a>
+        </div>
     </div>
 
-    <section id="features">
-        <h2>Що вміє сервіс</h2>
-        <div class="grid">
-            <div class="card"><h3>Сортування листів</h3><p>Категорія, пріоритет 1–5, чи потрібна відповідь і коротке резюме для кожного треду.</p></div>
-            <div class="card"><h3>Чернетки відповідей</h3><p>Пишете нотатки — отримуєте чернетку в потрібному тоні. Якщо бракує фактів, бот запитає, а не вигадає.</p></div>
-            <div class="card"><h3>Чат по листу</h3><p>Ставте запитання до переписки і отримуйте відповіді лише на основі її змісту.</p></div>
-            <div class="card"><h3>Фоновий аналіз</h3><p>Треди з’являються в списку по мірі готовності, видно прогрес, прогін можна скасувати.</p></div>
-            <div class="card"><h3>Голосові нотатки</h3><p>Надиктовуйте нотатки до відповіді українською або російською.</p></div>
-            <div class="card"><h3>Будь-яка модель Ollama</h3><p>Оберіть встановлену чат-модель прямо в інтерфейсі.</p></div>
+    <footer class="foot">
+        <div class="foot-grid">
+            <div><h4>LocalReply</h4><p>Працює локально. Листи не надсилаються автоматично.</p></div>
+            <div><h4>Розділи</h4><a href="#features">Можливості</a><a href="#how">Як це працює</a><a href="#start">Як почати</a></div>
         </div>
-    </section>
-
-    <section id="privacy">
-        <h2>Приватність і безпека</h2>
-        <div class="grid">
-            <div class="card"><h3>Тільки ваш комп’ютер</h3><p>Застосунок слухає лише 127.0.0.1, аналіз виконує локальна модель.</p></div>
-            <div class="card"><h3>Gmail лише для читання</h3><p>Доступ <code>gmail.readonly</code>: сервіс не надсилає, не видаляє і не змінює листи.</p></div>
-            <div class="card"><h3>Мінімум у базі</h3><p>У локальній H2 — лише заголовки й резюме. Тіл листів немає. Кнопка «Вийти» видаляє токени та кеш.</p></div>
-        </div>
-    </section>
-
-    <section id="how">
-        <h2>Як це працює</h2>
-        <div class="grid steps">
-            <div class="card step"><h3>Завантаження</h3><p>Сервіс бере останні листи з Inbox через Gmail API.</p></div>
-            <div class="card step"><h3>Відсів</h3><p>Явний спам і outreach відсіюються за ключовими словами без моделі.</p></div>
-            <div class="card step"><h3>Класифікація</h3><p>Локальна модель визначає категорію, пріоритет і робить резюме.</p></div>
-            <div class="card step"><h3>Відповідь</h3><p>Ви додаєте нотатки, отримуєте чернетку й вручну надсилаєте її зі своєї пошти.</p></div>
-        </div>
-    </section>
-
-    <section id="start">
-        <h2>Як почати</h2>
-        <div class="grid steps">
-            <div class="card step"><h3>Встановіть Ollama</h3><p>Завантажте чат-модель, наприклад невелику 3–4B.</p></div>
-            <div class="card step"><h3>Налаштуйте Google</h3><p>Створіть OAuth-клієнт у Google Cloud, увімкніть Gmail API і покладіть credentials у папку <code>credentials</code>.</p></div>
-            <div class="card step"><h3>Увійдіть</h3><p>Натисніть «Увійти», дайте доступ лише для читання — і запустіть аналіз.</p></div>
-        </div>
-    </section>
-
-    <section>
-        <div class="cta">
-            <h2>Готові розібрати пошту?</h2>
-            <a id="ctaBtn" class="btn primary" href="/app">Увійти</a>
-        </div>
-    </section>
-
-    <footer>LocalReply · працює локально · листи не надсилаються автоматично</footer>
+    </footer>
 </div>
 
 <script>
@@ -120,8 +127,9 @@
         .then(r => r.ok ? r.json() : null)
         .then(s => {
             if (s && s.authorized) {
-                document.getElementById("topBtn").textContent = "Відкрити сервіс";
-                document.getElementById("ctaBtn").textContent = "Відкрити сервіс";
+                for (const id of ["topBtn", "heroBtn", "ctaBtn"]) {
+                    document.getElementById(id).textContent = "Відкрити сервіс";
+                }
             }
         })
         .catch(() => {});

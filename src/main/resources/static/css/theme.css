@@ -1,0 +1,132 @@
+/* Shared design tokens and base elements: "terminal war room" dark theme.
+   Geist is used when installed; no web fonts are loaded (LocalReply makes no
+   third-party requests). */
+:root {
+    color-scheme: dark;
+
+    --color-obsidian-canvas: #101010;
+    --color-carbon-lift: #1d1a18;
+    --color-ash-stroke: #3d3a39;
+    --color-graphite-mid: #4d4947;
+    --color-warm-granite: #8a8380;
+    --color-pale-stone: #b8b3b0;
+    --color-bone: #eeeeee;
+    --color-chalk: #fafafa;
+    --color-signal-orange: #ee6018;
+    --color-metric-green: #a0ca92;
+
+    --font-geist: 'Geist', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-geist-mono: 'Geist Mono', 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --radius-sm: 3px;
+    --radius-lg: 10px;
+    --radius-2xl: 20px;
+
+    --hairline: #1d1a18;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--color-obsidian-canvas);
+    color: var(--color-bone);
+    font: 400 15px/1.5 var(--font-geist);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { font-weight: 400; margin: 0; }
+code {
+    font-family: var(--font-geist-mono);
+    font-size: .9em;
+    color: var(--color-bone);
+    background: var(--color-carbon-lift);
+    border: 1px solid var(--color-ash-stroke);
+    border-radius: var(--radius-sm);
+    padding: 1px 6px;
+}
+
+/* Geist Mono 12px uppercase: eyebrows, labels, status tags */
+.mono {
+    font-family: var(--font-geist-mono);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+}
+
+/* Status pulse: 6px orange dot before a label */
+.pulse::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-signal-orange);
+    margin-right: 8px;
+    vertical-align: middle;
+}
+.pulse.ok::before { background: var(--color-metric-green); }
+
+/* Buttons: neutral fills only, flat, 3px radius */
+button, .button {
+    appearance: none;
+    border: 1px solid transparent;
+    background: var(--color-carbon-lift);
+    color: var(--color-bone);
+    border-radius: var(--radius-sm);
+    padding: 9px 14px;
+    font: 400 14px/1.2 var(--font-geist);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: color .15s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), opacity .15s var(--ease);
+}
+button:hover:not(:disabled), .button:hover { background: #262220; }
+button:disabled { opacity: .45; cursor: progress; }
+button:focus-visible, .button:focus-visible, a:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 1px solid var(--color-bone);
+    outline-offset: 2px;
+}
+button.primary, .button.primary {
+    background: var(--color-chalk);
+    color: var(--color-obsidian-canvas);
+}
+button.primary:hover:not(:disabled), .button.primary:hover { background: #ffffff; }
+button.ghost, .button.ghost {
+    background: transparent;
+    border-color: var(--color-ash-stroke);
+    border-radius: 0;
+}
+button.ghost:hover:not(:disabled), .button.ghost:hover {
+    background: transparent;
+    border-color: var(--color-chalk);
+    color: var(--color-chalk);
+}
+
+/* Form controls */
+textarea, select, input[type="text"] {
+    width: 100%;
+    font: inherit;
+    color: var(--color-bone);
+    background: var(--color-obsidian-canvas);
+    border: 1px solid var(--color-ash-stroke);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color .15s var(--ease);
+}
+textarea:focus, select:focus, input[type="text"]:focus { border-color: var(--color-pale-stone); }
+textarea::placeholder, input::placeholder { color: var(--color-graphite-mid); }
+textarea { resize: vertical; min-height: 84px; }
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+}
