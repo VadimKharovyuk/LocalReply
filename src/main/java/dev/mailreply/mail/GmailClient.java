@@ -1,0 +1,284 @@
+package dev.mailreply.mail;
+
+import com.google.api.client.auth.oauth2.Credential;
+import com.google.api.client.auth.oauth2.TokenResponseException;
+import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.client.json.gson.GsonFactory;
+import com.google.api.services.gmail.Gmail;
+import com.google.api.services.gmail.model.Message;
+import com.google.api.services.gmail.model.MessagePart;
+import dev.mailreply.config.AppProperties;
+import dev.mailreply.dto.MailHeader;
+import dev.mailreply.dto.ThreadMessage;
+import dev.mailreply.dto.ThreadView;
+import dev.mailreply.exception.GmailException;
+import dev.mailreply.exception.NotAuthorizedException;
+import org.jsoup.Jsoup;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * Minimal read-only Gmail facade.
+ *
+ * <p>Uses {@code metadata} format for the inbox and {@code full} only when a thread is
+ * opened. Message bodies are never written to the database.</p>
+ */
+@Component
+public class GmailClient {
+
+    private static final Logger log = LoggerFactory.getLogger(GmailClient.class);
+    private static final String ME = "me";
+    private static final String APPLICATION_NAME = "LocalReply";
+
+    private static final Pattern FROM = Pattern.compile("^\\s*\"?([^\"<]*)\"?\\s*<([^>]+)>\\s*$");
+
+    private final GoogleAuthService auth;
+    private final MessageCleaner cleaner;
+    private final AppProperties props;
+
+    private volatile NetHttpTransport transport;
+    private volatile String myEmail;
+
+    public GmailClient(GoogleAuthService auth, MessageCleaner cleaner, AppProperties props) {
+        this.auth = auth;
+        this.cleaner = cleaner;
+        this.props = props;
+    }
+
+    /**
+     * Latest inbox messages, one per thread (Gmail returns the newest first).
+     */
+    public List<MailHeader> listInbox(String query, int maxMessages) {
+        int limit = Math.max(0, Math.min(maxMessages, 500));
+        if (limit == 0) {
+            return List.of();
+        }
+        try {
+            Gmail gmail = gmail();
+            var refs = gmail.users().messages().list(ME)
+                    .setQ(query)
+                    .setMaxResults((long) limit)
+                    .execute()
+                    .getMessages();
+            if (refs == null || refs.isEmpty()) {
+                return List.of();
+            }
+
+            Map<String, MailHeader> byThread = new LinkedHashMap<>();
+            for (Message ref : refs) {
+                if (ref.getThreadId() == null || ref.getId() == null
+                        || byThread.containsKey(ref.getThreadId())) {
+                    continue;
+                }
+                Message message = gmail.users().messages().get(ME, ref.getId())
+                        .setFormat("metadata")
+                        .setMetadataHeaders(List.of("From", "Subject"))
+                        .execute();
+                byThread.put(ref.getThreadId(), toHeader(message));
+            }
+            log.debug("Loaded {} inbox threads", byThread.size());
+            return List.copyOf(byThread.values());
+        } catch (TokenResponseException e) {
+            throw authorizationFailure(e);
+        } catch (IOException e) {
+            throw new GmailException("Failed to load the Gmail inbox: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Whole thread, cleaned and sorted oldest-first.
+     */
+    public ThreadView getThread(String threadId) {
+        try {
+            Gmail gmail = gmail();
+            var thread = gmail.users().threads().get(ME, threadId)
+                    .setFormat("full")
+                    .execute();
+
+            List<Message> raw = thread.getMessages() == null ? List.of() : new ArrayList<>(thread.getMessages());
+            if (raw.isEmpty()) {
+                return new ThreadView(threadId, "", List.of());
+            }
+            raw.sort(Comparator.comparingLong(GmailClient::internalDateMillis));
+
+            String subject = headers(raw.get(0)).getOrDefault("subject", "");
+            String myAddress = myEmail(gmail);
+            int maxChars = Math.max(1, props.inbox().maxCharsPerMessage());
+
+            List<ThreadMessage> messages = new ArrayList<>(raw.size());
+            for (Message message : raw) {
+                Map<String, String> messageHeaders = headers(message);
+                String[] from = parseFrom(messageHeaders.getOrDefault("from", ""));
+                messages.add(new ThreadMessage(
+                        message.getId(),
+                        from[0],
+                        from[1],
+                        internalDate(message),
+                        cleaner.clean(extractText(message.getPayload()), maxChars),
+                        from[1].equalsIgnoreCase(myAddress)));
+            }
+            return new ThreadView(threadId, subject, messages);
+        } catch (TokenResponseException e) {
+            throw authorizationFailure(e);
+        } catch (IOException e) {
+            throw new GmailException("Failed to load Gmail thread " + threadId + ": " + e.getMessage(), e);
+        }
+    }
+
+    private Gmail gmail() {
+        Credential credential;
+        try {
+            credential = auth.credential();
+        } catch (Exception e) {
+            throw new NotAuthorizedException("Gmail is not authorized: " + e.getMessage());
+        }
+        if (credential == null) {
+            throw new NotAuthorizedException();
+        }
+        return new Gmail.Builder(transport(), GsonFactory.getDefaultInstance(), credential)
+                .setApplicationName(APPLICATION_NAME)
+                .build();
+    }
+
+    private NetHttpTransport transport() {
+        NetHttpTransport current = transport;
+        if (current != null) {
+            return current;
+        }
+        synchronized (this) {
+            if (transport == null) {
+                transport = new NetHttpTransport();
+            }
+            return transport;
+        }
+    }
+
+    private String myEmail(Gmail gmail) throws IOException {
+        String cached = myEmail;
+        if (cached == null) {
+            cached = gmail.users().getProfile(ME).execute().getEmailAddress();
+            myEmail = cached;
+        }
+        return cached;
+    }
+
+    private MailHeader toHeader(Message message) {
+        Map<String, String> messageHeaders = headers(message);
+        String[] from = parseFrom(messageHeaders.getOrDefault("from", ""));
+        return new MailHeader(
+                message.getId(),
+                message.getThreadId(),
+                from[0],
+                from[1],
+                messageHeaders.getOrDefault("subject", ""),
+                internalDate(message),
+                message.getSnippet() == null ? "" : message.getSnippet());
+    }
+
+    private static Map<String, String> headers(Message message) {
+        Map<String, String> map = new HashMap<>();
+        if (message.getPayload() != null && message.getPayload().getHeaders() != null) {
+            message.getPayload().getHeaders().forEach(header -> {
+                if (header.getName() != null) {
+                    map.putIfAbsent(header.getName().toLowerCase(Locale.ROOT), header.getValue());
+                }
+            });
+        }
+        return map;
+    }
+
+    private static String[] parseFrom(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return new String[]{"", ""};
+        }
+        var matcher = FROM.matcher(raw);
+        if (!matcher.matches()) {
+            return new String[]{"", raw.trim()};
+        }
+        String name = matcher.group(1).trim();
+        if (name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")) {
+            name = name.substring(1, name.length() - 1);
+        }
+        return new String[]{name, matcher.group(2).trim()};
+    }
+
+    /**
+     * text/plain is preferred; HTML is converted to plain text only as a fallback.
+     */
+    private String extractText(MessagePart part) {
+        String plain = findPart(part, "text/plain");
+        if (!plain.isBlank()) {
+            return plain;
+        }
+        String html = findPart(part, "text/html");
+        return html.isBlank() ? "" : Jsoup.parse(html).wholeText();
+    }
+
+    private String findPart(MessagePart part, String mimeType) {
+        if (part == null) {
+            return "";
+        }
+        if (mimeType.equalsIgnoreCase(part.getMimeType())
+                && part.getBody() != null
+                && part.getBody().getData() != null) {
+            String decoded = decodeBase64Url(part.getBody().getData());
+            if (!decoded.isBlank()) {
+                return decoded;
+            }
+        }
+        if (part.getParts() != null) {
+            for (MessagePart child : part.getParts()) {
+                String found = findPart(child, mimeType);
+                if (!found.isBlank()) {
+                    return found;
+                }
+            }
+        }
+        return "";
+    }
+
+    private static String decodeBase64Url(String data) {
+        String padded = data;
+        int remainder = padded.length() % 4;
+        if (remainder == 2) {
+            padded += "==";
+        } else if (remainder == 3) {
+            padded += "=";
+        }
+        try {
+            return new String(Base64.getUrlDecoder().decode(padded), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
+    private static long internalDateMillis(Message message) {
+        return message.getInternalDate() == null ? 0L : message.getInternalDate();
+    }
+
+    private static Instant internalDate(Message message) {
+        return Instant.ofEpochMilli(internalDateMillis(message));
+    }
+
+    private static RuntimeException authorizationFailure(TokenResponseException e) {
+        if (e.getStatusCode() == 401) {
+            return new NotAuthorizedException(
+                    "Google authorization expired or was revoked. Open /auth/login again.");
+        }
+        return new GmailException("Gmail API error " + e.getStatusCode() + ": " + e.getMessage(), e);
+    }
+}

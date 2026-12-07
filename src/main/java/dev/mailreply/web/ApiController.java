@@ -1,0 +1,78 @@
+package dev.mailreply.web;
+
+import dev.mailreply.config.AppProperties;
+import dev.mailreply.domain.Tone;
+import dev.mailreply.dto.MailTriageDto;
+import dev.mailreply.dto.ReplyDraft;
+import dev.mailreply.dto.ReplyRequest;
+import dev.mailreply.dto.StatusDto;
+import dev.mailreply.dto.ThreadView;
+import dev.mailreply.mail.GmailClient;
+import dev.mailreply.mail.GoogleAuthService;
+import dev.mailreply.mapper.MailTriageMapper;
+import dev.mailreply.service.ReplyService;
+import dev.mailreply.service.TriageService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * Local JSON API consumed by {@code static/index.html}.
+ */
+@RestController
+@RequestMapping("/api")
+public class ApiController {
+
+    private final GoogleAuthService auth;
+    private final GmailClient gmail;
+    private final TriageService triage;
+    private final ReplyService replies;
+    private final MailTriageMapper mapper;
+    private final AppProperties props;
+
+    public ApiController(GoogleAuthService auth,
+                         GmailClient gmail,
+                         TriageService triage,
+                         ReplyService replies,
+                         MailTriageMapper mapper,
+                         AppProperties props) {
+        this.auth = auth;
+        this.gmail = gmail;
+        this.triage = triage;
+        this.replies = replies;
+        this.mapper = mapper;
+        this.props = props;
+    }
+
+    @GetMapping("/status")
+    public StatusDto status() {
+        return new StatusDto(auth.isAuthorized(), auth.isConfigured(), props.ollama().model());
+    }
+
+    @GetMapping("/inbox")
+    public List<MailTriageDto> inbox() {
+        return mapper.toDto(triage.cached());
+    }
+
+    @PostMapping("/inbox/analyze")
+    public List<MailTriageDto> analyze() {
+        return mapper.toDto(triage.analyzeNew());
+    }
+
+    @GetMapping("/threads/{id}")
+    public ThreadView thread(@PathVariable String id) {
+        return gmail.getThread(id);
+    }
+
+    @PostMapping("/threads/{id}/reply")
+    public ReplyDraft reply(@PathVariable String id, @Valid @RequestBody ReplyRequest request) {
+        Tone tone = request.tone() == null ? Tone.NEUTRAL : request.tone();
+        return replies.generate(id, request.notes(), tone, request.language());
+    }
+}

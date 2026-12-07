@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>LocalReply — локальний помічник відповідей</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #f5f6f8;
+            --panel: #ffffff;
+            --panel-2: #eef1f5;
+            --text: #1d2433;
+            --muted: #667085;
+            --line: #d8dee8;
+            --accent: #2563eb;
+            --accent-soft: #e8efff;
+            --ok: #087443;
+            --warn: #9a3412;
+            --danger: #b42318;
+            --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 8px 24px rgba(16, 24, 40, .06);
+            --radius: 12px;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #10141c;
+                --panel: #171d28;
+                --panel-2: #1e2634;
+                --text: #e6eaf2;
+                --muted: #9aa6ba;
+                --line: #2c3647;
+                --accent: #7aa2ff;
+                --accent-soft: #1b2b4d;
+                --ok: #6ee7b7;
+                --warn: #fdba74;
+                --danger: #fca5a5;
+                --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .25);
+            }
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 22px;
+            border-bottom: 1px solid var(--line);
+            background: var(--panel);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        header h1 {
+            font-size: 17px;
+            margin: 0;
+            letter-spacing: -.01em;
+        }
+        header .subtitle {
+            color: var(--muted);
+            font-size: 13px;
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            border: 1px solid var(--line);
+            background: var(--panel-2);
+            white-space: nowrap;
+        }
+        .badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+        .badge.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(300px, 380px) 1fr;
+            gap: 18px;
+            padding: 18px 22px 28px;
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            min-height: 320px;
+            max-height: calc(100vh - 108px);
+            position: sticky;
+            top: 82px;
+        }
+        .sidebar-head {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+            border-bottom: 1px solid var(--line);
+            flex-wrap: wrap;
+        }
+        button, .button {
+            appearance: none;
+            border: 1px solid var(--line);
+            background: var(--panel-2);
+            color: var(--text);
+            border-radius: 9px;
+            padding: 8px 13px;
+            font: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            transition: background .15s ease, border-color .15s ease, opacity .15s ease;
+        }
+        button:hover:not(:disabled), .button:hover { border-color: var(--accent); }
+        button:disabled { opacity: .5; cursor: progress; }
+        button.primary, .button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+        .mail-list {
+            overflow: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .mail-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: 1px solid transparent;
+            padding: 10px;
+            border-radius: 9px;
+            line-height: 1.35;
+        }
+        .mail-item:hover { background: var(--panel-2); border-color: transparent; }
+        .mail-item.selected { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+        .mail-top {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 3px;
+        }
+        .mail-top .cat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mail-top .date { margin-left: auto; white-space: nowrap; }
+        .mail-from { font-weight: 650; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mail-subject { font-size: 14px; margin: 1px 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mail-summary {
+            color: var(--muted);
+            font-size: 12.5px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .priority {
+            font-weight: 750;
+            font-size: 11px;
+            padding: 1px 6px;
+            border-radius: 6px;
+            background: var(--panel-2);
+            border: 1px solid var(--line);
+            flex: none;
+        }
+        .priority.p5, .priority.p4 { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+        .priority.p3 { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+        .priority.p1, .priority.p2 { color: var(--muted); }
+        .empty {
+            color: var(--muted);
+            text-align: center;
+            padding: 32px 18px;
+            font-size: 14px;
+        }
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            min-width: 0;
+        }
+        .thread {
+            padding: 0;
+            overflow: hidden;
+        }
+        .thread-head {
+            display: flex;
+            gap: 10px;
+            align-items: baseline;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--line);
+        }
+        .thread-head h2 { font-size: 16px; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
+        .thread-head .count { color: var(--muted); font-size: 13px; margin-left: auto; white-space: nowrap; }
+        .messages { max-height: 52vh; overflow: auto; padding: 6px 18px 16px; }
+        .message { padding: 12px 0; border-bottom: 1px solid var(--line); }
+        .message:last-child { border-bottom: 0; }
+        .message-meta {
+            display: flex;
+            gap: 8px;
+            align-items: baseline;
+            color: var(--muted);
+            font-size: 12.5px;
+            margin-bottom: 6px;
+            flex-wrap: wrap;
+        }
+        .message-meta .name { color: var(--text); font-weight: 650; }
+        .message pre {
+            margin: 0;
+            font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .reply-panel { padding: 16px 18px; }
+        .reply-panel h2 { font-size: 15px; margin: 0 0 4px; }
+        .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+        textarea, select, input[type="text"] {
+            width: 100%;
+            font: inherit;
+            color: var(--text);
+            background: var(--panel-2);
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            padding: 10px 11px;
+            outline: none;
+        }
+        textarea:focus, select:focus, input[type="text"]:focus { border-color: var(--accent); }
+        textarea { resize: vertical; min-height: 84px; }
+        .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+        .controls label { color: var(--muted); font-size: 13px; }
+        .controls select { width: auto; min-width: 150px; }
+        .controls input[type="text"] { width: auto; min-width: 190px; flex: 1; }
+        .draft-box { margin-top: 14px; }
+        .draft-box textarea { min-height: 210px; font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+        .draft-actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+        .missing { margin: 10px 0 0; padding: 10px 12px; border-radius: 9px; background: color-mix(in srgb, var(--warn) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); color: var(--warn); font-size: 13px; }
+        .missing ul { margin: 5px 0 0; padding-left: 20px; }
+        .banner {
+            margin: 0 22px 0;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            font-size: 14px;
+            max-width: 1456px;
+            margin-inline: auto;
+        }
+        .banner.error { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); background: color-mix(in srgb, var(--danger) 9%, var(--panel)); }
+        .banner.success { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 9%, var(--panel)); }
+        .auth-panel { padding: 26px; max-width: 760px; margin: 0 auto; }
+        .auth-panel h2 { margin: 0 0 8px; font-size: 20px; }
+        .auth-panel p { color: var(--muted); margin: 0 0 12px; }
+        .auth-panel ol { color: var(--muted); padding-left: 22px; margin: 0 0 18px; }
+        .auth-panel li { margin-bottom: 6px; }
+        .auth-panel code { color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+        .activity { color: var(--muted); font-size: 13px; min-height: 18px; }
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: 1fr; padding: 12px; }
+            .sidebar { position: static; max-height: 45vh; }
+            .messages { max-height: none; }
+            header { padding: 12px 14px; }
+            header .subtitle { font-size: 12px; }
+            .banner { margin-inline: 12px; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>LocalReply</h1>
+    <div class="subtitle">
+        <span id="modelName" class="badge">модель: —</span>
+        <span id="authBadge" class="badge bad">Gmail не підключено</span>
+    </div>
+</header>
+
+<div id="banner" class="banner" hidden role="status"></div>
+
+<section id="authPanel" class="panel auth-panel" hidden>
+    <h2>Підключіть Gmail</h2>
+    <p>Застосунок працює лише на цьому комп’ютері, має доступ тільки для читання й не надсилає листи.</p>
+    <ol>
+        <li>Створіть OAuth client типу <b>Desktop app</b> у Google Cloud і увімкніть Gmail API.</li>
+        <li>Збережіть завантажений JSON як <code>credentials/client_secret.json</code> у каталозі проєкту.</li>
+        <li>Перезапустіть застосунок і натисніть кнопку нижче.</li>
+    </ol>
+    <p id="authHint"></p>
+    <a class="button primary" href="/auth/login">Увійти через Google</a>
+</section>
+
+<main id="workspace" class="layout" hidden>
+    <aside class="panel sidebar">
+        <div class="sidebar-head">
+            <button id="refreshBtn" type="button">Оновити</button>
+            <button id="analyzeBtn" class="primary" type="button">Проаналізувати нові</button>
+        </div>
+        <div id="mailList" class="mail-list"></div>
+    </aside>
+
+    <section class="workspace">
+        <div class="panel thread">
+            <div class="thread-head">
+                <h2 id="threadSubject">Оберіть лист</h2>
+                <span id="threadCount" class="count"></span>
+            </div>
+            <div id="messages" class="messages">
+                <div class="empty">Виберіть лист зі списку ліворуч.</div>
+            </div>
+        </div>
+
+        <div class="panel reply-panel">
+            <h2>Чернетка відповіді</h2>
+            <p class="hint">Опишіть своїми словами, що відповісти. Модель використає лише факти з переписки та ваших нотаток.</p>
+            <textarea id="notes" placeholder="Наприклад: подякувати, підтвердити зустріч у четвер о 15:00, попросити рахунок."></textarea>
+            <div class="controls">
+                <label for="tone">Тон</label>
+                <select id="tone">
+                    <option value="NEUTRAL" selected>Діловий</option>
+                    <option value="FORMAL">Формальний</option>
+                    <option value="FRIENDLY">Дружній</option>
+                    <option value="SHORT">Максимально коротко</option>
+                </select>
+                <label for="language">Мова</label>
+                <input id="language" type="text" placeholder="мова останнього листа" autocomplete="off">
+                <button id="generateBtn" class="primary" type="button">Скласти відповідь</button>
+            </div>
+            <div id="missing" class="missing" hidden></div>
+            <div class="draft-box">
+                <textarea id="draft" placeholder="Тут з’явиться чернетка…"></textarea>
+                <div class="draft-actions">
+                    <button id="copyBtn" type="button">Скопіювати</button>
+                    <span id="activity" class="activity"></span>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    "use strict";
+
+    const CATEGORY_LABELS = {
+        CLIENT: "Клієнт",
+        NEEDS_REPLY: "Потрібна відповідь",
+        INFO: "Інформація",
+        OUTREACH_SPAM: "Спам / outreach",
+        OTHER: "Інше"
+    };
+
+    const state = {
+        authorized: false,
+        configured: false,
+        busy: false,
+        currentThreadId: null,
+        items: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function setBanner(message, kind = "error") {
+        const banner = $("banner");
+        if (!message) {
+            banner.hidden = true;
+            banner.textContent = "";
+            return;
+        }
+        banner.hidden = false;
+        banner.className = "banner " + kind;
+        banner.textContent = message;
+    }
+
+    function setActivity(message) {
+        $("activity").textContent = message || "";
+    }
+
+    async function api(path, options = {}) {
+        const headers = { "X-Requested-With": "XMLHttpRequest" };
+        if (options.body !== undefined) {
+            headers["Content-Type"] = "application/json";
+        }
+        const response = await fetch("/api" + path, {
+            credentials: "same-origin",
+            ...options,
+            headers: { ...headers, ...(options.headers || {}) }
+        });
+        const raw = await response.text();
+        let data = null;
+        if (raw) {
+            try { data = JSON.parse(raw); } catch (_) { data = null; }
+        }
+        if (!response.ok) {
+            if (response.status === 401) {
+                state.authorized = false;
+                applyStatus({ authorized: false, configured: state.configured, model: state.model });
+            }
+            const message = data && data.message ? data.message : (response.statusText || "Помилка запиту");
+            throw new Error(message);
+        }
+        return data;
+    }
+
+    function applyStatus(status) {
+        state.authorized = Boolean(status.authorized);
+        state.configured = Boolean(status.configured);
+        state.model = status.model;
+        $("modelName").textContent = "модель: " + (status.model || "—");
+        $("authBadge").textContent = state.authorized ? "Gmail підключено" : "Gmail не підключено";
+        $("authBadge").className = "badge " + (state.authorized ? "ok" : "bad");
+        $("authPanel").hidden = state.authorized;
+        $("workspace").hidden = !state.authorized;
+        if (!state.authorized) {
+            $("authHint").textContent = state.configured
+                ? "Файл client_secret.json знайдено. Потрібна авторизація Google."
+                : "Файл credentials/client_secret.json не знайдено — дивіться README.";
+        }
+    }
+
+    async function loadStatus() {
+        try {
+            const status = await api("/status");
+            applyStatus(status);
+            return status;
+        } catch (error) {
+            applyStatus({ authorized: false, configured: false, model: state.model });
+            setBanner("Не вдалося зв’язатися із сервером: " + error.message);
+            return null;
+        }
+    }
+
+    async function loadInbox() {
+        const items = await api("/inbox");
+        state.items = items || [];
+        renderInbox();
+    }
+
+    function renderInbox() {
+        const list = $("mailList");
+        list.replaceChildren();
+        if (state.items.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "Кеш порожній. Натисніть «Проаналізувати нові» — локальна модель може думати кілька хвилин.";
+            list.append(empty);
+            return;
+        }
+
+        for (const item of state.items) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "mail-item" + (item.threadId === state.currentThreadId ? " selected" : "");
+            button.addEventListener("click", () => openThread(item.threadId));
+
+            const top = document.createElement("div");
+            top.className = "mail-top";
+
+            const priority = document.createElement("span");
+            priority.className = "priority p" + item.priority;
+            priority.textContent = "P" + item.priority;
+
+            const category = document.createElement("span");
+            category.className = "cat";
+            category.textContent = CATEGORY_LABELS[item.category] || item.category || "—";
+
+            const date = document.createElement("span");
+            date.className = "date";
+            date.textContent = formatDate(item.receivedAt);
+
+            top.append(priority, category, date);
+
+            const from = document.createElement("div");
+            from.className = "mail-from";
+            from.textContent = item.fromName || item.fromEmail || "(невідомий відправник)";
+
+            const subject = document.createElement("div");
+            subject.className = "mail-subject";
+            subject.textContent = item.subject || "(без теми)";
+
+            const summary = document.createElement("div");
+            summary.className = "mail-summary";
+            summary.textContent = item.summary || "";
+
+            button.append(top, from, subject, summary);
+            list.append(button);
+        }
+    }
+
+    async function openThread(threadId) {
+        if (state.busy || !threadId) return;
+        await withBusy("Завантажую переписку…", async () => {
+            const thread = await api("/threads/" + encodeURIComponent(threadId));
+            state.currentThreadId = threadId;
+            renderThread(thread);
+            renderInbox();
+        });
+    }
+
+    function renderThread(thread) {
+        $("threadSubject").textContent = thread.subject || "(без теми)";
+        $("threadCount").textContent = (thread.messages ? thread.messages.length : 0) + " повідом.";
+        const container = $("messages");
+        container.replaceChildren();
+
+        if (!thread.messages || thread.messages.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "У цьому треді немає повідомлень.";
+            container.append(empty);
+            return;
+        }
+
+        for (const message of thread.messages) {
+            const article = document.createElement("article");
+            article.className = "message";
+
+            const meta = document.createElement("div");
+            meta.className = "message-meta";
+
+            const name = document.createElement("span");
+            name.className = "name";
+            name.textContent = message.fromMe ? "Я" : (message.fromName || message.fromEmail || "(невідомий)");
+
+            const address = document.createElement("span");
+            address.textContent = message.fromEmail || "";
+
+            const date = document.createElement("span");
+            date.textContent = formatDate(message.date);
+
+            meta.append(name, address, date);
+
+            const pre = document.createElement("pre");
+            pre.textContent = message.text || "";
+
+            article.append(meta, pre);
+            container.append(article);
+        }
+        container.scrollTop = 0;
+    }
+
+    async function analyze() {
+        if (state.busy) return;
+        await withBusy("Аналізую нові треди локальною моделлю… Це може зайняти кілька хвилин.", async () => {
+            const analyzed = await api("/inbox/analyze", { method: "POST" });
+            await loadInbox();
+            const count = analyzed ? analyzed.length : 0;
+            setBanner(count === 0 ? "Нових листів для аналізу немає." : "Проаналізовано нових тредів: " + count + ".", "success");
+        });
+    }
+
+    async function generateReply() {
+        if (state.busy) return;
+        if (!state.currentThreadId) {
+            setBanner("Спочатку виберіть лист у списку.");
+            return;
+        }
+        const notes = $("notes").value.trim();
+        if (!notes) {
+            setBanner("Опишіть, що потрібно відповісти.");
+            $("notes").focus();
+            return;
+        }
+
+        await withBusy("Складаю чернетку…", async () => {
+            const result = await api("/threads/" + encodeURIComponent(state.currentThreadId) + "/reply", {
+                method: "POST",
+                body: JSON.stringify({
+                    notes: notes,
+                    tone: $("tone").value,
+                    language: $("language").value.trim() || null
+                })
+            });
+            $("draft").value = result.draft || "";
+            renderMissing(result.missingInfo || []);
+            setBanner("");
+        });
+    }
+
+    function renderMissing(items) {
+        const box = $("missing");
+        box.replaceChildren();
+        if (!items || items.length === 0) {
+            box.hidden = true;
+            return;
+        }
+        const title = document.createElement("strong");
+        title.textContent = "Уточніть перед надсиланням:";
+        const list = document.createElement("ul");
+        for (const item of items) {
+            const li = document.createElement("li");
+            li.textContent = item;
+            list.append(li);
+        }
+        box.append(title, list);
+        box.hidden = false;
+    }
+
+    async function copyDraft() {
+        const draft = $("draft").value;
+        if (!draft) return;
+        try {
+            await navigator.clipboard.writeText(draft);
+            setBanner("Чернетку скопійовано.", "success");
+        } catch (_) {
+            $("draft").select();
+            document.execCommand("copy");
+            setBanner("Чернетку скопійовано.", "success");
+        }
+    }
+
+    async function withBusy(label, action) {
+        state.busy = true;
+        setBanner("");
+        setActivity(label);
+        document.querySelectorAll("button, textarea, select, input").forEach((element) => {
+            element.disabled = true;
+        });
+        try {
+            await action();
+        } catch (error) {
+            setBanner(error.message || "Невідома помилка");
+        } finally {
+            state.busy = false;
+            setActivity("");
+            document.querySelectorAll("button, textarea, select, input").forEach((element) => {
+                element.disabled = false;
+            });
+        }
+    }
+
+    function formatDate(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        return date.toLocaleString("uk-UA", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
+    async function init() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("error")) {
+            setBanner(params.get("error"));
+        } else if (params.get("authorized")) {
+            setBanner("Gmail успішно підключено.", "success");
+        }
+        if (params.has("error") || params.has("authorized")) {
+            window.history.replaceState({}, "", "/");
+        }
+
+        $("refreshBtn").addEventListener("click", () => {
+            if (!state.busy) {
+                withBusy("Оновлюю список…", loadInbox);
+            }
+        });
+        $("analyzeBtn").addEventListener("click", analyze);
+        $("generateBtn").addEventListener("click", generateReply);
+        $("copyBtn").addEventListener("click", copyDraft);
+
+        $("notes").addEventListener("keydown", (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                event.preventDefault();
+                generateReply();
+            }
+        });
+
+        const status = await loadStatus();
+        if (status && status.authorized) {
+            await withBusy("Завантажую кеш…", loadInbox);
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
