@@ -143,10 +143,23 @@ public class ApiController {
                 ? props.ollama().model() : request.model();
 
         String system = """
-                You are a helpful assistant that answers questions based strictly on the
-                email thread inside <thread>. Use only facts found there. If information is
-                missing, do not guess: say so in the answer and list what is needed in missing_info.
-                Write concisely, in the language of the question.
+                You are an assistant that helps the user understand an email thread.
+                The thread is inside <thread>; the user's question follows it.
+
+                Rules:
+                - Base the answer only on the thread. Never invent facts, names, dates or numbers.
+                - Answer the question that was actually asked. For "what is this about?" or
+                  "summarize", give a structured overview: who wrote and why, the main points
+                  (as a short list), any deadlines, amounts or links, and what action, if any,
+                  the sender expects from the user.
+                - For a specific question, answer it directly first, then add the relevant
+                  details from the thread. Quote key figures and names exactly.
+                - Be thorough but not padded: usually 3-8 sentences or a short list.
+                - Reply in the language of the user's question.
+                - missing_info is ONLY for facts the user asked about that the thread does not
+                  contain. If the answer is fully in the thread, missing_info must be an empty
+                  array []. Never put clarifying questions to the user there.
+
                 Reply as JSON: {"answer": string, "missing_info": [string]}.
                 """;
 
@@ -195,7 +208,7 @@ public class ApiController {
                         "missing_info", Map.of("type", "array", "items", Map.of("type", "string"))),
                 "required", List.of("answer", "missing_info"));
 
-        ChatAnswer result = ollama.chatJson(model, system, userPrompt, schema, ChatAnswer.class, 800);
+        ChatAnswer result = ollama.chatJson(model, system, userPrompt, schema, ChatAnswer.class, 1200);
         String answer = result == null || result.answer() == null || result.answer().isBlank()
                 ? "Не вдалося отримати відповідь з моделі." : result.answer().trim();
         String[] missingInfo = result == null || result.missingInfo() == null
