@@ -21,6 +21,7 @@ Gmail API в режиме **read-only**, анализирует письма л�
 - [Настройка Google Cloud и Gmail API](#настройка-google-cloud-и-gmail-api)
 - [Про 7-дневный refresh token и статус Testing](#про-7-дневный-refresh-token-и-статус-testing)
 - [Настройка Ollama](#настройка-ollama)
+- [Голосовая диктовка заметок](#голосовая-диктовка-заметок)
 - [Конфигурация](#конфигурация)
 - [Запуск](#запуск)
 - [API](#api)
@@ -40,7 +41,10 @@ Gmail API в режиме **read-only**, анализирует письма л�
    нужен ли ответ, краткое содержание.
 4. Кеширует результат в файловой H2, чтобы не пересчитывать саммари при каждом запуске.
 5. Показывает переписку в браузере и составляет черновик ответа по вашим заметкам.
-6. Возвращает список недостающих данных (`missing_info`), если для хорошего ответа
+6. Даёт выбрать любую чат-модель, установленную в Ollama: список подтягивается в UI,
+   выбор запоминается в браузере.
+7. Позволяет надиктовать заметки к ответу голосом — на украинском или русском.
+8. Возвращает список недостающих данных (`missing_info`), если для хорошего ответа
    не хватает фактов, вместо того чтобы выдумывать их.
 
 Приложение **не умеет** (намеренно): отправлять письма, изменять mailbox, удалять письма,
@@ -53,7 +57,7 @@ Gmail API в режиме **read-only**, анализирует письма л�
 - **JDK 21+** (в проекте `java.version=21`).
 - Maven Wrapper уже в репозитории (`./mvnw`), отдельно Maven не нужен.
 - [Ollama](https://ollama.com/download) установленный и запущенный локально.
-- Модель, вытянутая в Ollama, например `qwen3:8b`.
+- Модель, вытянутая в Ollama, например `gemma3:4b`.
 - Аккаунт Google и 10–15 минут на создание OAuth-клиента.
 
 Проверка версии Java:
@@ -74,7 +78,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 
 ```bash
 # 1. Модель (пример; можно любую совместимую)
-ollama pull qwen3:8b
+ollama pull gemma3:4b
 
 # 2. OAuth-клиент: положите JSON в credentials/client_secret.json
 #    (инструкция ниже)
@@ -82,7 +86,7 @@ ollama pull qwen3:8b
 # 3. Запуск
 ./mvnw spring-boot:run
 
-# 4. Откройте http://localhost:8080
+# 4. Откройте http://localhost:1034
 ```
 
 При первом запуске без `client_secret.json` приложение всё равно стартует и показывает
@@ -137,12 +141,12 @@ ollama pull qwen3:8b
 
 Приложение использует loopback-redirect:
 ```
-http://localhost:8080/auth/callback
+http://localhost:1034/auth/callback
 ```
 Для клиента типа **Desktop app** отдельно регистрировать redirect URI в консоли обычно
 не требуется. Если Google показывает `redirect_uri_mismatch`, проверьте, что:
 - тип клиента именно **Desktop app**, а не Web application;
-- вы открыли приложение по `http://localhost:8080`, а не по IP или другому порту;
+- вы открыли приложение по `http://localhost:1034`, а не по IP или другому порту;
 - файл `client_secret.json` относится к тому же проекту, где включён Gmail API.
 
 ---
@@ -188,31 +192,71 @@ scope `gmail.readonly` и не проходило проверку безопа�
 ollama serve          # обычно уже запущен как сервис
 
 # Пример модели
-ollama pull qwen3:8b
+ollama pull gemma3:4b
 
 # Проверка
 curl http://localhost:11434/api/tags
 ```
 
-Модель задаётся в `src/main/resources/application.properties`:
+Обязательный минимум — одна чат-модель в Ollama. Модель по умолчанию задаётся в
+`src/main/resources/application.properties`:
 
 ```properties
 app.ollama.base-url=http://localhost:11434
-app.ollama.model=qwen3:8b
+app.ollama.model=gemma3:4b
 app.ollama.think=false
-app.ollama.num-ctx=8192
+app.ollama.num-ctx=4096
 app.ollama.timeout=5m
 ```
+
+### Выбор модели в UI
+
+Над списком писем есть выпадающий список **«Модель»**. Он заполняется из
+`GET /api/models` — это все установленные в Ollama модели, способные к генерации
+текста. Embedding-модели (`nomic-embed-text`, `mxbai-embed-large` и т.п.) скрыты,
+потому что для чата они не подходят.
+
+- Выбранная модель запоминается в `localStorage` браузера и используется для
+  анализа писем и генерации черновика.
+- `app.ollama.model` — значение по умолчанию, если в UI ничего не выбрано.
+- Список моделей обновляется при перезагрузке страницы. После `ollama pull` достаточно
+  обновить вкладку.
+- Модель, выбранная в UI, сохраняется в поле `MailTriage.model` — по кешу видно, чем
+  разбирался каждый тред.
 
 Рекомендации:
 
 - Для 8 ГБ RAM/VRAM подойдёт модель на 3–4B (`qwen3:4b`, `gemma3:4b`).
-- Для 16 ГБ+ можно брать 7–8B (`qwen3:8b`, `llama3.1:8b`, `mistral-nemo`).
+- Для 16 ГБ лучше 3–4B с `num-ctx=4096`: 7–8B модели занимают 5–7 ГБ и оставляют
+  мало памяти системе.
 - `app.ollama.think=false` отключает «размышления» у thinking-моделей и заметно ускоряет
-  ответ. Если модель не поддерживает параметр `think`, уберите эту строку из
-  `application.properties` (тогда значение будет `null`).
+  ответ. Параметр отправляется только моделям, у которых в `/api/show` есть
+  capability `thinking`.
 - Приложение просит у Ollama структурированный JSON через `format` (JSON Schema).
   Используйте достаточно свежую версию Ollama.
+
+---
+
+## Голосовая диктовка заметок
+
+В форме «Чернетка відповіді» рядом с полем заметок есть кнопка **«Наговорити»** и
+выбор языка распознавания: **Українська** (`uk-UA`) или **Русский** (`ru-RU`).
+
+- Нажмите «Наговорити» и разрешите доступ к микрофону — распознанный текст дописывается
+  в поле заметок. Конец фразы определяется автоматически; повторное нажатие
+  останавливает запись.
+- Выбранный язык запоминается в `localStorage` браузера (`localreply.voice.lang`).
+- Это отдельный ES-модуль `src/main/resources/static/js/voice-input.js`, подключённый
+  в `index.html`. Он использует Web Speech API браузера: без бэкенда, без внешних
+  библиотек и без изменений в Java-коде.
+
+Поддержка: Chrome, Edge и Safari (macOS 14.1+). Firefox голосовой ввод не поддерживает —
+кнопка будет отключена с пояснением. Страница должна открываться по `http://localhost`
+(Web Speech API не работает на произвольном HTTP-домене).
+
+Приватность: распознавание выполняет **браузер**. Chrome/Edge отправляют аудио на
+серверы Google, Safari — Apple. LocalReply получает только готовый текст, не записывает
+и не хранит аудио; сами заметки по-прежнему уходят только в локальную Ollama.
 
 ---
 
@@ -223,18 +267,18 @@ app.ollama.timeout=5m
 | Параметр | По умолчанию | Назначение |
 |---|---|---|
 | `server.address` | `127.0.0.1` | Слушать только loopback. Не менять на `0.0.0.0`. |
-| `server.port` | `8080` | Порт UI и OAuth-callback. |
+| `server.port` | `1034` | Порт UI и OAuth-callback. |
 | `app.google.client-secret-file` | `./credentials/client_secret.json` | OAuth-клиент Desktop app. |
 | `app.google.tokens-dir` | `~/.mail-reply-assistant/tokens` | Хранилище access/refresh токенов. |
 | `app.ollama.base-url` | `http://localhost:11434` | Адрес Ollama. |
-| `app.ollama.model` | `qwen3:8b` | Имя модели. |
-| `app.ollama.think` | `false` | Отключить reasoning у thinking-моделей. |
-| `app.ollama.num-ctx` | `8192` | Размер контекста. |
+| `app.ollama.model` | `gemma3:4b` | Модель по умолчанию; UI может переопределить её для каждого запроса. |
+| `app.ollama.think` | `false` | Отключить reasoning у thinking-моделей (отправляется только им). |
+| `app.ollama.num-ctx` | `4096` | Размер контекста. |
 | `app.ollama.timeout` | `5m` | Таймаут чтения ответа. |
 | `app.inbox.query` | `in:inbox newer_than:7d` | Gmail-запрос для списка. |
 | `app.inbox.max-messages` | `50` | Максимум писем за один анализ. |
-| `app.inbox.max-chars-per-message` | `3000` | Обрезка одного письма. |
-| `app.inbox.max-thread-chars` | `9000` | Бюджет символов на тред в промпте ответа. |
+| `app.inbox.max-chars-per-message` | `2000` | Обрезка одного письма. |
+| `app.inbox.max-thread-chars` | `6000` | Бюджет символов на тред в промпте ответа. |
 | `app.prefilter.spam-keywords` | `[dofollow, usdt]` | Ключевые слова outreach. |
 | `app.prefilter.blocked-senders` | `[]` | Адреса, которые сразу считаются спамом. |
 
@@ -261,7 +305,7 @@ rm -rf ~/.mail-reply-assistant/tokens
 
 1. **File → Project Structure → Project SDK** → JDK 21.
 2. Запустите `dev.mailreply.LocalReplyApplication`.
-3. Откройте http://localhost:8080.
+3. Откройте http://localhost:1034.
 
 ### Из терминала
 
@@ -290,7 +334,8 @@ API предназначен для локального UI, но им можн�
 
 | Метод | Путь | Описание |
 |---|---|---|
-| `GET` | `/api/status` | Статус авторизации, наличия client secret и модели. |
+| `GET` | `/api/status` | Статус авторизации, наличия client secret и модели по умолчанию. |
+| `GET` | `/api/models` | Модели Ollama, доступные для чата, и модель по умолчанию. |
 | `GET` | `/api/inbox` | Кешированные результаты разбора. |
 | `POST` | `/api/inbox/analyze` | Разобрать новые треды. Может занять минуты. |
 | `GET` | `/api/threads/{id}` | Очищенная переписка треда. |
@@ -299,25 +344,35 @@ API предназначен для локального UI, но им можн�
 Примеры:
 
 ```bash
-curl -s http://localhost:8080/api/status
+curl -s http://localhost:1034/api/status
 
-curl -s -X POST \
-  -H 'X-Requested-With: XMLHttpRequest' \
-  http://localhost:8080/api/inbox/analyze
+curl -s http://localhost:1034/api/models
 
 curl -s -X POST \
   -H 'X-Requested-With: XMLHttpRequest' \
   -H 'Content-Type: application/json' \
-  -d '{"notes":"Подякувати і підтвердити зустріч у четвер о 15:00","tone":"NEUTRAL"}' \
-  http://localhost:8080/api/threads/<threadId>/reply
+  -d '{"model":"gemma3:4b"}' \
+  http://localhost:1034/api/inbox/analyze
+
+curl -s -X POST \
+  -H 'X-Requested-With: XMLHttpRequest' \
+  -H 'Content-Type: application/json' \
+  -d '{"notes":"Подякувати і підтвердити зустріч у четвер о 15:00","tone":"NEUTRAL","model":"gemma3:4b"}' \
+  http://localhost:1034/api/threads/<threadId>/reply
 ```
+
+Поля запроса анализа:
+
+- `model` — необязательно; имя модели Ollama. Если не указано, используется
+  `app.ollama.model`. Тело запроса можно не передавать.
 
 Поля запроса ответа:
 
 - `notes` — обязательные заметки, что ответить;
 - `tone` — `NEUTRAL`, `FORMAL`, `FRIENDLY`, `SHORT` (по умолчанию `NEUTRAL`);
 - `language` — необязательно; если пусто, модель отвечает на языке последнего
-  входящего письма.
+  входящего письма;
+- `model` — необязательно; модель Ollama для этого запроса.
 
 ---
 
@@ -366,6 +421,9 @@ src/main/java/dev/mailreply/
     ReplyDraft.java
     MailTriageDto.java
     ReplyRequest.java
+    AnalyzeRequest.java
+    ModelsDto.java
+    OllamaModelDto.java
     StatusDto.java
   mapper/
     MailTriageMapper.java             # entity → DTO
@@ -374,7 +432,7 @@ src/main/java/dev/mailreply/
     GmailClient.java                  # Gmail API, metadata/full
     MessageCleaner.java               # удаление цитат и html → text
   llm/
-    OllamaClient.java                 # /api/chat + JSON Schema
+    OllamaClient.java                 # /api/tags, /api/show, /api/chat + JSON Schema
   service/
     Prefilter.java                    # дешёвый префильтр
     TriageService.java                # классификация + кеш
@@ -391,6 +449,7 @@ src/main/java/dev/mailreply/
 src/main/resources/
   application.properties
   static/index.html                   # минимальный UI без сборки
+  static/js/voice-input.js            # голосовой ввод (Web Speech API, ES-модуль)
 src/test/...
 credentials/
   README.md                           # client_secret.json кладётся сюда (gitignored)
@@ -415,14 +474,14 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 | Симптом | Причина и решение |
 |---|---|
 | `Google OAuth client secret not found at ...` | Нет `credentials/client_secret.json`. Скачайте JSON OAuth-клиента типа Desktop app. |
-| `redirect_uri_mismatch` | Тип клиента не Desktop app или приложение открыто не на `http://localhost:8080`. |
+| `redirect_uri_mismatch` | Тип клиента не Desktop app или приложение открыто не на `http://localhost:1034`. |
 | `Google hasn't verified this app` | Нормально для Testing/In production без верификации. Advanced → Go to app. |
 | Через 7 дней перестало работать | Refresh token в Testing живёт 7 дней. Нажмите «Увійти через Google» снова или опубликуйте приложение (In production). |
 | `401 not_authorized` | Токен истёк/отозван. Удалите `~/.mail-reply-assistant/tokens` и войдите заново. |
 | `Ollama call failed: Connection refused` | Ollama не запущен: `ollama serve`; проверьте `app.ollama.base-url`. |
 | `model not found` | Модель не скачана: `ollama pull <model>`; имя в yml должно совпадать. |
 | Модель отвечает очень долго | Возьмите модель меньше (3–4B), уменьшите `num-ctx`, оставьте `think: false`, уменьшите `max-messages`. |
-| `403 Local access only` | Запрос пришёл с не-loopback Host. Открывайте `http://localhost:8080`. |
+| `403 Local access only` | Запрос пришёл с не-loopback Host. Открывайте `http://localhost:1034`. |
 | `403 Missing X-Requested-With header` | POST через curl без заголовка. Добавьте `-H 'X-Requested-With: XMLHttpRequest'`. |
 | UI открылся, но пусто | Нажмите «Проаналізувати нові». Кеш пуст до первого анализа. |
-| Порт 8080 занят | Измените `server.port`; OAuth redirect URI тоже изменится автоматически. |
+| Порт 1034 занят | Измените `server.port`; OAuth redirect URI тоже изменится автоматически. |

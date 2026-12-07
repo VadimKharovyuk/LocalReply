@@ -60,10 +60,18 @@ public class ReplyService {
     }
 
     public ReplyDraft generate(String threadId, String notes, Tone tone, String language) {
+        return generate(threadId, notes, tone, language, null);
+    }
+
+    public ReplyDraft generate(String threadId, String notes, Tone tone, String language,
+                               String requestedModel) {
         ThreadView thread = gmail.getThread(threadId);
         if (thread.messages().isEmpty()) {
             throw new IllegalArgumentException("Thread " + threadId + " has no messages");
         }
+        String model = requestedModel == null || requestedModel.isBlank()
+                ? props.ollama().model()
+                : requestedModel.strip();
 
         Tone effectiveTone = tone == null ? Tone.NEUTRAL : tone;
         String effectiveLanguage = language == null || language.isBlank()
@@ -90,7 +98,7 @@ public class ReplyService {
                 effectiveTone.label(),
                 effectiveLanguage);
 
-        ReplyDraft draft = ollama.chatJson(SYSTEM, userPrompt, SCHEMA, ReplyDraft.class);
+        ReplyDraft draft = ollama.chatJson(model, SYSTEM, userPrompt, SCHEMA, ReplyDraft.class);
         if (draft == null) {
             throw new LlmException("Model returned an empty reply draft");
         }

@@ -9,5 +9,6 @@ import jakarta.validation.constraints.NotBlank;
 public record ReplyRequest(
         @NotBlank(message = "notes must not be blank") String notes,
         Tone tone,
-        String language) {
+        String language,
+        String model) {
 }

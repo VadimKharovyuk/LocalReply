@@ -2,11 +2,14 @@ package dev.mailreply.web;
 
 import dev.mailreply.config.AppProperties;
 import dev.mailreply.domain.Tone;
+import dev.mailreply.dto.AnalyzeRequest;
 import dev.mailreply.dto.MailTriageDto;
+import dev.mailreply.dto.ModelsDto;
 import dev.mailreply.dto.ReplyDraft;
 import dev.mailreply.dto.ReplyRequest;
 import dev.mailreply.dto.StatusDto;
 import dev.mailreply.dto.ThreadView;
+import dev.mailreply.llm.OllamaClient;
 import dev.mailreply.mail.GmailClient;
 import dev.mailreply.mail.GoogleAuthService;
 import dev.mailreply.mapper.MailTriageMapper;
@@ -34,6 +37,7 @@ public class ApiController {
     private final TriageService triage;
     private final ReplyService replies;
     private final MailTriageMapper mapper;
+    private final OllamaClient ollama;
     private final AppProperties props;
 
     public ApiController(GoogleAuthService auth,
@@ -41,12 +45,14 @@ public class ApiController {
                          TriageService triage,
                          ReplyService replies,
                          MailTriageMapper mapper,
+                         OllamaClient ollama,
                          AppProperties props) {
         this.auth = auth;
         this.gmail = gmail;
         this.triage = triage;
         this.replies = replies;
         this.mapper = mapper;
+        this.ollama = ollama;
         this.props = props;
     }
 
@@ -55,14 +61,20 @@ public class ApiController {
         return new StatusDto(auth.isAuthorized(), auth.isConfigured(), props.ollama().model());
     }
 
+    @GetMapping("/models")
+    public ModelsDto models() {
+        return new ModelsDto(props.ollama().model(), ollama.listModels());
+    }
+
     @GetMapping("/inbox")
     public List<MailTriageDto> inbox() {
         return mapper.toDto(triage.cached());
     }
 
     @PostMapping("/inbox/analyze")
-    public List<MailTriageDto> analyze() {
-        return mapper.toDto(triage.analyzeNew());
+    public List<MailTriageDto> analyze(@RequestBody(required = false) AnalyzeRequest request) {
+        String model = request == null ? null : request.model();
+        return mapper.toDto(triage.analyzeNew(model));
     }
 
     @GetMapping("/threads/{id}")
@@ -73,6 +85,6 @@ public class ApiController {
     @PostMapping("/threads/{id}/reply")
     public ReplyDraft reply(@PathVariable String id, @Valid @RequestBody ReplyRequest request) {
         Tone tone = request.tone() == null ? Tone.NEUTRAL : request.tone();
-        return replies.generate(id, request.notes(), tone, request.language());
+        return replies.generate(id, request.notes(), tone, request.language(), request.model());
     }
 }

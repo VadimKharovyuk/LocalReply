@@ -79,6 +79,15 @@ public class TriageService {
      * Analyzes only threads whose newest message is not cached yet.
      */
     public List<MailTriage> analyzeNew() {
+        return analyzeNew(null);
+    }
+
+    /**
+     * Same as {@link #analyzeNew()}, but with a model chosen in the UI.
+     * A blank value falls back to {@code app.ollama.model}.
+     */
+    public List<MailTriage> analyzeNew(String requestedModel) {
+        String model = resolveModel(requestedModel);
         var headers = gmail.listInbox(props.inbox().query(), props.inbox().maxMessages());
         if (headers.isEmpty()) {
             return List.of();
@@ -97,13 +106,13 @@ public class TriageService {
                 continue;
             }
             try {
-                analyzed.add(repository.save(analyze(header)));
+                analyzed.add(repository.save(analyze(header, model)));
             } catch (LlmException e) {
                 // Do not cache a failed analysis: the next run will retry this thread.
                 log.warn("Skipping thread {} because the model failed: {}", header.threadId(), e.getMessage());
             }
         }
-        log.info("Analyzed {} new thread(s) out of {}", analyzed.size(), headers.size());
+        log.info("Analyzed {} new thread(s) out of {} using {}", analyzed.size(), headers.size(), model);
         return analyzed;
     }
 
@@ -111,7 +120,7 @@ public class TriageService {
         return repository.findAllByOrderByPriorityDescReceivedAtDesc();
     }
 
-    private MailTriage analyze(MailHeader header) {
+    private MailTriage analyze(MailHeader header, String model) {
         MailTriage triage = new MailTriage();
         triage.setThreadId(header.threadId());
         triage.setLastMessageId(header.messageId());
@@ -120,7 +129,7 @@ public class TriageService {
         triage.setSubject(header.subject());
         triage.setReceivedAt(header.receivedAt() == null ? Instant.now() : header.receivedAt());
         triage.setAnalyzedAt(Instant.now());
-        triage.setModel(props.ollama().model());
+        triage.setModel(model);
 
         if (prefilter.isOutreach(header)) {
             triage.setCategory(Category.OUTREACH_SPAM);
@@ -153,7 +162,7 @@ public class TriageService {
                 Objects.toString(header.subject(), ""),
                 Objects.toString(last.text(), ""));
 
-        TriageResult result = ollama.chatJson(SYSTEM, userPrompt, SCHEMA, TriageResult.class);
+        TriageResult result = ollama.chatJson(model, SYSTEM, userPrompt, SCHEMA, TriageResult.class);
         if (result == null) {
             throw new LlmException("Model returned an empty triage result");
         }
@@ -163,6 +172,12 @@ public class TriageService {
         triage.setNeedsReply(result.needsReply());
         triage.setSummary(truncate(result.summary(), 1500));
         return triage;
+    }
+
+    private String resolveModel(String requested) {
+        return requested == null || requested.isBlank()
+                ? props.ollama().model()
+                : requested.strip();
     }
 
     private static String truncate(String value, int maxLength) {
