@@ -366,7 +366,14 @@
             header .subtitle { font-size: 12px; }
             .banner { margin-inline: 12px; }
         }
-    </style>
+        .chat-panel { margin-top: 16px; padding: 14px; }
+    .chat-messages { height: 220px; overflow-y: auto; margin-bottom: 10px; padding: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .chat-message { padding: 8px 10px; border-radius: 8px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-message-user { align-self: flex-end; background: var(--accent, #2563eb); color: #fff; }
+    .chat-message-bot { align-self: flex-start; background: var(--panel, #fff); border: 1px solid var(--line); }
+    .chat-input-row { display: flex; gap: 8px; }
+    .chat-input-row input { flex: 1; padding: 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 40px; }
+</style>
 </head>
 <body>
 <header>
@@ -394,6 +401,7 @@
     </ol>
     <p id="authHint"></p>
     <a class="button primary" href="/auth/login">Увійти через Google</a>
+
 </section>
 
 <main id="workspace" class="layout" hidden>
@@ -487,6 +495,17 @@
                 </div>
             </div>
         </div>
+
+        <div class="panel chat-panel">
+            <h2>Діалог з ботом</h2>
+            <div id="chatMessages" class="chat-messages">
+                <div class="empty">Оберіть лист і поставте запитання нижче.</div>
+            </div>
+            <form id="chatForm" class="chat-input-row">
+                <input id="chatInput" type="text" autocomplete="off" placeholder="Ваше запитання до листа…" />
+                <button id="sendChatBtn" class="primary" type="submit">Надіслати</button>
+            </form>
+        </div>
     </section>
 </main>
 
@@ -504,6 +523,7 @@
     };
 
     const state = {
+        currentThreadId: null,
         authorized: false,
         configured: false,
         busy: false,
@@ -800,6 +820,7 @@
         }        await withBusy("Завантажую переписку…", async () => {
             const thread = await api("/threads/" + encodeURIComponent(threadId));
             state.currentThreadId = threadId;
+            $("chatMessages").replaceChildren();
             renderThread(thread);
             renderInbox();
         });
@@ -1110,6 +1131,48 @@
         });
     }
 
+    function addChatMessage(text, cls, color) {
+        const box = $("chatMessages");
+        box.querySelector(".empty")?.remove();
+        const div = document.createElement("div");
+        div.className = "chat-message " + cls;
+        if (color) div.style.color = color;
+        div.textContent = text;
+        box.append(div);
+        box.scrollTop = box.scrollHeight;
+        return div;
+    }
+
+    async function sendChatQuestion() {
+        const input = $("chatInput");
+        const question = input.value.trim();
+        if (!question) return;
+        if (!state.currentThreadId) {
+            addChatMessage("Спочатку оберіть лист зі списку.", "chat-message-bot", "var(--warn)");
+            return;
+        }
+        input.value = "";
+        addChatMessage(question, "chat-message-user");
+        const pending = addChatMessage("Думаю…", "chat-message-bot");
+        $("sendChatBtn").disabled = true;
+        try {
+            const response = await api("/threads/" + encodeURIComponent(state.currentThreadId) + "/chat", {
+                method: "POST",
+                body: JSON.stringify({ message: question, model: currentModel() })
+            });
+            pending.textContent = response.answer;
+            if (response.missingInfo && response.missingInfo.length > 0) {
+                addChatMessage("Потрібна додаткова інформація: " + response.missingInfo.join(", "), "chat-message-bot", "var(--warn)");
+            }
+        } catch (error) {
+            pending.textContent = "Помилка: " + error.message;
+            pending.style.color = "var(--danger)";
+        } finally {
+            $("sendChatBtn").disabled = false;
+            input.focus();
+        }
+    }
+
     async function init() {
         const params = new URLSearchParams(window.location.search);
         if (params.get("error")) {
@@ -1135,6 +1198,10 @@
         $("generateBtn").addEventListener("click", generateReply);
         $("copyBtn").addEventListener("click", copyDraft);
         $("logoutBtn").addEventListener("click", logout);
+        $("chatForm").addEventListener("submit", (event) => {
+            event.preventDefault();
+            sendChatQuestion();
+        });
 
         $("modelSelect").addEventListener("change", () => {
             state.selectedModel = $("modelSelect").value;

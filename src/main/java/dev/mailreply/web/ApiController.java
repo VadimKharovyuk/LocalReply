@@ -14,6 +14,7 @@ import dev.mailreply.dto.ThreadChatResponse;
 import dev.mailreply.dto.ThreadView;
 import dev.mailreply.dto.ThreadMessage;
 import dev.mailreply.llm.OllamaClient;
+import java.util.Map;
 import java.util.Objects;
 import dev.mailreply.mail.GmailClient;
 import dev.mailreply.mail.GoogleAuthService;
@@ -138,13 +139,15 @@ public class ApiController {
         if (thread.messages().isEmpty()) {
             throw new IllegalArgumentException("Thread " + id + " has no messages");
         }
-        String model = props.ollama().model();
+        String model = (request.model() == null || request.model().isBlank())
+                ? props.ollama().model() : request.model();
 
         String system = """
                 You are a helpful assistant that answers questions based strictly on the
                 email thread inside <thread>. Use only facts found there. If information is
-                missing, do not guess: put a short question in missing_info and insert [clarify]
-                in the answer text. Write concisely, in the language of the last message.
+                missing, do not guess: say so in the answer and list what is needed in missing_info.
+                Write concisely, in the language of the question.
+                Reply as JSON: {"answer": string, "missing_info": [string]}.
                 """;
 
         String history = "";
@@ -185,24 +188,24 @@ public class ApiController {
                 history,
                 request.message());
 
-        String answer = ollama.chatJson(model, system, userPrompt, null, String.class, 500);
-        if (answer == null || answer.isBlank()) {
-            answer = "Не вдалося отримати відповідь з моделі.";
-        }
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "properties", Map.of(
+                        "answer", Map.of("type", "string"),
+                        "missing_info", Map.of("type", "array", "items", Map.of("type", "string"))),
+                "required", List.of("answer", "missing_info"));
 
-        // Simple extraction of missing_info if the answer contains [clarify]
-        String[] missingInfo = new String[0];
-        if (answer.contains("[clarify]")) {
-            int idx = answer.indexOf("[clarify]");
-            String before = answer.substring(0, idx).trim();
-            String after = answer.substring(idx + 9).trim();
-            String combined = before + " " + after;
-            missingInfo = combined.isEmpty() ? new String[0] : new String[]{combined};
-            // Remove [clarify] from the final answer
-            answer = answer.replace("[clarify]", "").trim();
-        }
+        ChatAnswer result = ollama.chatJson(model, system, userPrompt, schema, ChatAnswer.class, 800);
+        String answer = result == null || result.answer() == null || result.answer().isBlank()
+                ? "Не вдалося отримати відповідь з моделі." : result.answer().trim();
+        String[] missingInfo = result == null || result.missingInfo() == null
+                ? new String[0] : result.missingInfo().toArray(new String[0]);
 
         return new ThreadChatResponse(answer, missingInfo, model);
     }
-}
 
+    private record ChatAnswer(
+            String answer,
+            @com.fasterxml.jackson.annotation.JsonProperty("missing_info") List<String> missingInfo) {
+    }
+}
