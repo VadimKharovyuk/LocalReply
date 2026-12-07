@@ -120,6 +120,14 @@ public class TriageService {
         return repository.findAllByOrderByPriorityDescReceivedAtDesc();
     }
 
+    /**
+     * Removes cached summaries. Called on logout so the next account never sees
+     * the previous account's mail.
+     */
+    public void clearCache() {
+        repository.deleteAll();
+    }
+
     private MailTriage analyze(MailHeader header, String model) {
         MailTriage triage = new MailTriage();
         triage.setThreadId(header.threadId());

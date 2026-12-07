@@ -113,6 +113,40 @@ public class GoogleAuthService {
         }
     }
 
+    /**
+     * Forgets the Gmail account by deleting the locally stored OAuth tokens.
+     *
+     * <p>Works even when the OAuth flow was never initialized (for example after
+     * {@code client_secret.json} was removed), so the user can always log out.</p>
+     */
+    public void logout() {
+        state = null;
+        Path tokensDir = props.google().tokensDir();
+        if (tokensDir == null) {
+            return;
+        }
+        try {
+            if (flow != null) {
+                flow.getCredentialDataStore().clear();
+            }
+            deleteTokenFiles(tokensDir);
+            log.info("Local Google authorization removed");
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Failed to remove stored Google tokens: " + e.getMessage(), e);
+        }
+    }
+
+    private static void deleteTokenFiles(Path dir) throws java.io.IOException {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        try (var files = Files.list(dir)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Files.deleteIfExists(file);
+            }
+        }
+    }
+
     private GoogleAuthorizationCodeFlow flow() {
         GoogleAuthorizationCodeFlow current = flow;
         if (current != null) {

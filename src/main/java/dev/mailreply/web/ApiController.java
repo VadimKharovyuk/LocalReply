@@ -61,6 +61,18 @@ public class ApiController {
         return new StatusDto(auth.isAuthorized(), auth.isConfigured(), props.ollama().model());
     }
 
+    /**
+     * Disconnects the Gmail account: removes local OAuth tokens and cached summaries
+     * so the user can sign in with a different account.
+     */
+    @PostMapping("/auth/logout")
+    public StatusDto logout() {
+        auth.logout();
+        gmail.forgetSession();
+        triage.clearCache();
+        return status();
+    }
+
     @GetMapping("/models")
     public ModelsDto models() {
         return new ModelsDto(props.ollama().model(), ollama.listModels());

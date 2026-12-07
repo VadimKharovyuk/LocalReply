@@ -102,8 +102,7 @@ public class GmailClient {
     /**
      * Whole thread, cleaned and sorted oldest-first.
      */
-    public ThreadView getThread(String threadId) {
-        try {
+    public ThreadView getThread(String threadId) {        try {
             Gmail gmail = gmail();
             var thread = gmail.users().threads().get(ME, threadId)
                     .setFormat("full")
@@ -137,6 +136,14 @@ public class GmailClient {
         } catch (IOException e) {
             throw new GmailException("Failed to load Gmail thread " + threadId + ": " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Drops per-session caches (for example the account address) after logout,
+     * so a different Google account starts clean.
+     */
+    public void forgetSession() {
+        myEmail = null;
     }
 
     private Gmail gmail() {
