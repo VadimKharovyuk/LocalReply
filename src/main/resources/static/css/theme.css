@@ -1,19 +1,27 @@
-/* Shared design tokens and base elements: "terminal war room" dark theme.
-   Geist is used when installed; no web fonts are loaded (LocalReply makes no
-   third-party requests). */
+/* Shared design tokens and base elements.
+   Light "paper" theme by default; soft dark theme via the OS preference or the
+   toggle (data-theme on <html>, saved in localStorage by /js/theme.js).
+   Token names are semantic roles: canvas = page, lift = surface, stroke = border,
+   granite/stone = secondary text, bone = text, chalk = strongest text/primary fill.
+   No web fonts are loaded (LocalReply makes no third-party requests). */
 :root {
-    color-scheme: dark;
+    color-scheme: light;
 
-    --color-obsidian-canvas: #101010;
-    --color-carbon-lift: #1d1a18;
-    --color-ash-stroke: #3d3a39;
-    --color-graphite-mid: #4d4947;
-    --color-warm-granite: #8a8380;
-    --color-pale-stone: #b8b3b0;
-    --color-bone: #eeeeee;
-    --color-chalk: #fafafa;
-    --color-signal-orange: #ee6018;
-    --color-metric-green: #a0ca92;
+    --color-obsidian-canvas: #f6f3ec;
+    --color-carbon-lift: #ece7dc;
+    --color-ash-stroke: #d6cfc0;
+    --color-graphite-mid: #a39c8e;
+    --color-warm-granite: #6b655b;
+    --color-pale-stone: #514c43;
+    --color-bone: #1d1b17;
+    --color-chalk: #0f0e0b;
+    --color-signal-orange: #d9520c;
+    --color-metric-green: #4d7c3f;
+
+    --hairline: #e0d9ca;
+    --surface-hover: #e2dccf;
+    --frame-bg: #fffdf8;
+    --primary-hover: #000;
 
     --font-geist: 'Geist', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-geist-mono: 'Geist Mono', 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -22,8 +30,49 @@
     --radius-lg: 10px;
     --radius-2xl: 20px;
 
-    --hairline: #1d1a18;
     --ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Soft dark: graphite with a blue tint, text is not pure white. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --color-obsidian-canvas: #1b1e25;
+    --color-carbon-lift: #232731;
+    --color-ash-stroke: #343947;
+    --color-graphite-mid: #5a6070;
+    --color-warm-granite: #98a0b0;
+    --color-pale-stone: #b4bac6;
+    --color-bone: #d5d9e0;
+    --color-chalk: #eef0f4;
+    --color-signal-orange: #f08a4b;
+    --color-metric-green: #9cc7a4;
+
+    --hairline: #2a2f3b;
+    --surface-hover: #2c313d;
+    --frame-bg: #171a20;
+    --primary-hover: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+
+        --color-obsidian-canvas: #1b1e25;
+        --color-carbon-lift: #232731;
+        --color-ash-stroke: #343947;
+        --color-graphite-mid: #5a6070;
+        --color-warm-granite: #98a0b0;
+        --color-pale-stone: #b4bac6;
+        --color-bone: #d5d9e0;
+        --color-chalk: #eef0f4;
+        --color-signal-orange: #f08a4b;
+        --color-metric-green: #9cc7a4;
+
+        --hairline: #2a2f3b;
+        --surface-hover: #2c313d;
+        --frame-bg: #171a20;
+        --primary-hover: #ffffff;
+    }
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +137,7 @@ button, .button {
     gap: 8px;
     transition: color .15s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), opacity .15s var(--ease);
 }
-button:hover:not(:disabled), .button:hover { background: #262220; }
+button:hover:not(:disabled), .button:hover { background: var(--surface-hover); }
 button:disabled { opacity: .45; cursor: progress; }
 button:focus-visible, .button:focus-visible, a:focus-visible,
 input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -99,7 +148,7 @@ button.primary, .button.primary {
     background: var(--color-chalk);
     color: var(--color-obsidian-canvas);
 }
-button.primary:hover:not(:disabled), .button.primary:hover { background: #ffffff; }
+button.primary:hover:not(:disabled), .button.primary:hover { background: var(--primary-hover); }
 button.ghost, .button.ghost {
     background: transparent;
     border-color: var(--color-ash-stroke);
@@ -129,4 +178,15 @@ textarea { resize: vertical; min-height: 84px; }
 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
+}
+
+/* Theme toggle (sun/moon glyph shows the theme you will switch to) */
+.theme-toggle {
+    padding: 8px 10px;
+    font-family: var(--font-geist-mono);
+    font-size: 12px;
+    line-height: 1;
+    text-transform: uppercase;
+    background: transparent;
+    border-color: var(--color-ash-stroke);
 }

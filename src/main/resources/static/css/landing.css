@@ -27,7 +27,7 @@
 
 /* Dashboard frame */
 .frame {
-    background: #0d0d0d; border: 1px solid var(--hairline); border-radius: var(--radius-lg);
+    background: var(--frame-bg); border: 1px solid var(--hairline); border-radius: var(--radius-lg);
     overflow: hidden;
 }
 .frame-bar {
@@ -75,7 +75,7 @@ section.block { padding: 48px 0; }
 .cta .eyebrow { color: var(--color-obsidian-canvas); margin-bottom: 40px; }
 .cta h2 { font-size: 36px; line-height: 1.1; letter-spacing: -0.031em; margin-bottom: 24px; }
 .cta .button { background: var(--color-obsidian-canvas); color: var(--color-bone); }
-.cta .button:hover { background: #000; }
+.cta .button:hover { background: var(--color-chalk); }
 
 footer.foot { padding: 56px 0 72px; border-top: 1px solid var(--hairline); }
 .foot-grid { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
