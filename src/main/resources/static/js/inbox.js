@@ -67,7 +67,9 @@ export function renderInbox() {
     const tokens = parseQuery(state.query);
     const visible = state.items.filter((item) =>
         (state.filter === "ALL" || item.category === state.filter) && matches(item, tokens));
-    $("filterCount").textContent = visible.length + " із " + state.items.length;
+    const fresh = visible.filter((item) => item.unread).length;
+    $("filterCount").textContent = visible.length + " із " + state.items.length
+        + (fresh > 0 ? " · нових: " + fresh : "");
 
     if (state.items.length === 0) {
         showListMessage(list, "Кеш порожній. Натисніть «Проаналізувати нові» — локальна модель може думати кілька хвилин.");
@@ -95,7 +97,9 @@ export function renderInbox() {
     for (const item of visible) {
         seen.add(item.threadId);
         const button = existing.get(item.threadId) || createMailItem(item);
-        button.className = "mail-item" + (item.threadId === state.currentThreadId ? " selected" : "");
+        button.className = "mail-item"
+            + (item.unread ? " unread" : " read")
+            + (item.threadId === state.currentThreadId ? " selected" : "");
         list.append(button);
     }
     for (const [threadId, node] of existing) {
@@ -115,6 +119,12 @@ export async function openThread(threadId) {
         state.currentThreadId = threadId;
         clearChat();
         renderThread(thread);
+        const item = state.items.find((candidate) => candidate.threadId === threadId);
+        if (item && item.unread) {
+            item.unread = false;
+            // Local mark only: Gmail's own read state is not changed.
+            api("/threads/" + encodeURIComponent(threadId) + "/seen", { method: "POST" }).catch(() => {});
+        }
         renderInbox();
         updateWriteControls();
     });

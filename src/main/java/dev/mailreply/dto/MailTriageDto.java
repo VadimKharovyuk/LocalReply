@@ -19,5 +19,6 @@ public record MailTriageDto(
         Category category,
         int priority,
         boolean needsReply,
-        String summary) {
+        String summary,
+        boolean unread) {
 }

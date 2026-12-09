@@ -79,6 +79,21 @@ header.top .subtitle {
     border: 1px solid transparent; padding: 10px 12px; border-radius: var(--radius-sm); line-height: 1.35;
 }
 .mail-item:hover:not(:disabled) { background: var(--color-carbon-lift); }
+/* New (unread) vs already opened: strong contrast on purpose. */
+.mail-item { position: relative; }
+.mail-item.unread {
+    background: var(--color-carbon-lift);
+    border-left: 3px solid var(--color-signal-orange);
+}
+.mail-item.unread .mail-from { font-weight: 700; color: var(--color-chalk); }
+.mail-item.unread .mail-from::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--color-signal-orange); margin-right: 8px; vertical-align: middle;
+}
+.mail-item.unread .mail-subject { color: var(--color-bone); font-weight: 500; }
+.mail-item.unread .mail-summary { color: var(--color-pale-stone); }
+.mail-item.read { opacity: .62; }
+.mail-item.read:hover:not(:disabled), .mail-item.read.selected { opacity: 1; }
 .mail-item.selected { background: var(--color-carbon-lift); border-color: var(--color-ash-stroke); }
 .mail-top {
     display: flex; align-items: center; gap: 8px; margin-bottom: 6px;

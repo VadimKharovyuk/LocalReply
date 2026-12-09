@@ -158,6 +158,9 @@ public class AnalyzeJobService {
                 }
                 job.nextRound();
             }
+            if (!job.isCancelled()) {
+                triage.prefetchTop(props.inbox().prefetchCount(), job::isCancelled);
+            }
             job.finish(job.isCancelled() ? Status.CANCELLED : Status.DONE, null);
         } catch (Exception e) {
             log.warn("Inbox analysis job {} failed: {}", job.id, e.getMessage());

@@ -35,8 +35,29 @@ public record AppProperties(Google google, Ollama ollama, Inbox inbox, Prefilter
     public record Ollama(String baseUrl, String model, Boolean think, int numCtx, Duration timeout) {
     }
 
+    /**
+     * @param prefetchCount how many of the newest unread threads are loaded into the in-memory
+     *                      cache after each analysis run, so opening them is instant (0 = off)
+     */
     public record Inbox(String query, int maxMessages, int maxCharsPerMessage,
-                        int maxThreadChars, int analyzeBatchSize) {
+                        int maxThreadChars, int analyzeBatchSize, int prefetchCount) {
+
+        // Several constructors: tell Spring Boot which one binds the properties.
+        @ConstructorBinding
+        public Inbox(String query, int maxMessages, int maxCharsPerMessage,
+                     int maxThreadChars, int analyzeBatchSize, int prefetchCount) {
+            this.query = query;
+            this.maxMessages = maxMessages;
+            this.maxCharsPerMessage = maxCharsPerMessage;
+            this.maxThreadChars = maxThreadChars;
+            this.analyzeBatchSize = analyzeBatchSize;
+            this.prefetchCount = prefetchCount;
+        }
+
+        public Inbox(String query, int maxMessages, int maxCharsPerMessage,
+                     int maxThreadChars, int analyzeBatchSize) {
+            this(query, maxMessages, maxCharsPerMessage, maxThreadChars, analyzeBatchSize, 0);
+        }
     }
 
     public record Prefilter(List<String> spamKeywords, List<String> blockedSenders) {

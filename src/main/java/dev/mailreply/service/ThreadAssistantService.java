@@ -58,12 +58,20 @@ public class ThreadAssistantService {
             Rules:
             - List only actions the reader is asked or expected to take, or has promised to take.
               Skip actions that other people take, and skip anything already done.
+            - A question or request from the other party that the reader has not answered yet IS
+              an action: for example a client asking for a price, a deadline, availability,
+              a quote, a document or a decision means the reader must reply with it. Write it
+              as a concrete task ("Відповісти клієнту: назвати вартість і терміни виконання").
+              Do not answer the question yourself and do not invent the answer.
+            - Do not return an empty list when the last message from the other party contains a
+              question or a request and no later message from "ME" answers it.
             - One item per action. "task" is a short imperative phrase in the language of the
               thread's last message.
             - "deadline": the date or time exactly as written in the thread, or "" if none is given.
               Never compute or guess dates.
             - "amount": money or quantity involved, exactly as written, or "" if none.
-            - If the thread asks nothing of the reader, return an empty items array.
+            - If the thread truly asks nothing of the reader (it is only informational, or the
+              reader already answered), return an empty items array.
             - Never invent anything that is not in the thread.
 
             Reply as JSON: {"items": [{"task": string, "deadline": string, "amount": string}]}.

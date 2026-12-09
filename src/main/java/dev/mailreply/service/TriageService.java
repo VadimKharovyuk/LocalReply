@@ -126,6 +126,8 @@ public class TriageService {
                 .map(MailHeader::threadId)
                 .toList();
 
+        refreshUnread();
+
         // Remove cached triage entries that are no longer in Gmail (e.g. user deleted them).
         repository.deleteAllByThreadIdNotIn(currentThreadIds);
 
@@ -192,6 +194,63 @@ public class TriageService {
         repository.deleteAll();
     }
 
+    /**
+     * Loads the newest unread threads into the in-memory thread cache so that opening them is
+     * instant. Stops at the first Gmail failure (for example a timeout) or on cancellation.
+     *
+     * @return how many threads were requested
+     */
+    public int prefetchTop(int count, java.util.function.BooleanSupplier cancelled) {
+        if (count <= 0) {
+            return 0;
+        }
+        int loaded = 0;
+        for (MailTriage row : repository.findAllByOrderByReceivedAtDescPriorityDesc()) {
+            if (loaded >= count || cancelled.getAsBoolean()) {
+                break;
+            }
+            if (!row.isUnread()) {
+                continue;
+            }
+            try {
+                gmail.getThread(row.getThreadId());
+                loaded++;
+            } catch (RuntimeException e) {
+                log.debug("Prefetch stopped: {}", e.getMessage());
+                break;
+            }
+        }
+        return loaded;
+    }
+
+    /** The user opened the thread here: drop its "new" mark. */
+    public void markSeen(String threadId) {
+        repository.findById(threadId).ifPresent(row -> {
+            if (row.isUnread()) {
+                row.setUnread(false);
+                repository.save(row);
+            }
+        });
+    }
+
+    /**
+     * Clears the "new" mark on threads that Gmail no longer shows as unread (read in Gmail
+     * or elsewhere). Best effort: a failed request just keeps the current marks.
+     */
+    private void refreshUnread() {
+        try {
+            var unreadInGmail = gmail.unreadThreadIds(props.inbox().query());
+            for (MailTriage row : repository.findAll()) {
+                if (row.isUnread() && !unreadInGmail.contains(row.getThreadId())) {
+                    row.setUnread(false);
+                    repository.save(row);
+                }
+            }
+        } catch (RuntimeException e) {
+            log.debug("Could not refresh unread marks: {}", e.getMessage());
+        }
+    }
+
     /** Removes one cached summary, for example after the thread was moved to Trash. */
     public void evict(String threadId) {
         repository.deleteById(threadId);
@@ -207,6 +266,7 @@ public class TriageService {
         triage.setReceivedAt(header.receivedAt() == null ? Instant.now() : header.receivedAt());
         triage.setAnalyzedAt(Instant.now());
         triage.setModel(model);
+        triage.setUnread(header.unread());
 
         if (prefilter.isOutreach(header)) {
             triage.setCategory(Category.OUTREACH_SPAM);

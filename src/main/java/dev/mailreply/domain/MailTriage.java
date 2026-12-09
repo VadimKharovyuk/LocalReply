@@ -76,6 +76,13 @@ public class MailTriage {
     @Column(length = 1500)
     private String summary;
 
+    /**
+     * True while the thread is new to the user: Gmail says UNREAD and it has not been opened
+     * here. It only goes true to false, except when a new message creates a fresh row.
+     */
+    @Column(columnDefinition = "boolean default false")
+    private boolean unread;
+
 // Getters
 
     public String getThreadId() {
@@ -126,6 +133,10 @@ public class MailTriage {
         return summary;
     }
 
+    public boolean isUnread() {
+        return unread;
+    }
+
 // Setters
 
     public void setThreadId(String threadId) {
@@ -174,5 +185,9 @@ public class MailTriage {
 
     public void setSummary(String summary) {
         this.summary = summary;
+    }
+
+    public void setUnread(boolean unread) {
+        this.unread = unread;
     }
 }

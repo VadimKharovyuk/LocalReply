@@ -136,6 +136,13 @@ public class ApiController {
         return gmail.getThread(id);
     }
 
+    /** The user opened the thread in the UI: it stops being "new" in the local list. */
+    @PostMapping("/threads/{id}/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void seen(@PathVariable String id) {
+        triage.markSeen(id);
+    }
+
     @PostMapping("/threads/{id}/reply")
     public ReplyDraft reply(@PathVariable String id, @Valid @RequestBody ReplyRequest request) {
         Tone tone = request.tone() == null ? Tone.NEUTRAL : request.tone();

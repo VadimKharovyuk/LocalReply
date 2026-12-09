@@ -58,6 +58,8 @@ public class GmailClient {
     private final MessageCleaner cleaner;
     private final AppProperties props;
 
+    private final ThreadCache threadCache = new ThreadCache();
+
     private volatile NetHttpTransport transport;
     private volatile String myEmail;
 
@@ -109,6 +111,7 @@ public class GmailClient {
                             || byThread.containsKey(ref.getThreadId())) {
                         continue;
                     }
+                    threadCache.noteLatest(ref.getThreadId(), ref.getId());
                     if (ref.getId().equals(knownMessageIds.get(ref.getThreadId()))) {
                         byThread.put(ref.getThreadId(),
                                 new MailHeader(ref.getId(), ref.getThreadId(), "", "", "", null, ""));
@@ -135,9 +138,46 @@ public class GmailClient {
     }
 
     /**
+     * Ids of inbox threads that Gmail currently shows as unread (one cheap list call, no
+     * per-message requests). Used to clear the "new" mark when a thread was read in Gmail.
+     */
+    public java.util.Set<String> unreadThreadIds(String query) {
+        try {
+            var response = gmail().users().messages().list(ME)
+                    .setQ((query == null ? "" : query) + " is:unread")
+                    .setMaxResults(500L)
+                    .execute();
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            if (response.getMessages() != null) {
+                response.getMessages().forEach(m -> {
+                    if (m.getThreadId() != null) {
+                        ids.add(m.getThreadId());
+                    }
+                });
+            }
+            return ids;
+        } catch (TokenResponseException e) {
+            throw authorizationFailure(e);
+        } catch (IOException e) {
+            throw new GmailException("Failed to load unread threads: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * Whole thread, cleaned and sorted oldest-first.
      */
-    public ThreadView getThread(String threadId) {        try {
+    public ThreadView getThread(String threadId) {
+        ThreadView cached = threadCache.get(threadId);
+        if (cached != null) {
+            return cached;
+        }
+        ThreadView fresh = loadThread(threadId);
+        threadCache.put(threadId, fresh);
+        return fresh;
+    }
+
+    private ThreadView loadThread(String threadId) {
+        try {
             Gmail gmail = gmail();
             var thread = gmail.users().threads().get(ME, threadId)
                     .setFormat("full")
@@ -203,6 +243,7 @@ public class GmailClient {
                     body, context.messageId(), context.references());
             Message outgoing = new Message().setRaw(ReplyMime.toRaw(mime)).setThreadId(threadId);
             Message sent = gmail.users().messages().send(ME, outgoing).execute();
+            threadCache.invalidate(threadId);
             log.info("Sent a reply in thread {}", threadId);
             return sent.getId();
         } catch (TokenResponseException e) {
@@ -217,6 +258,7 @@ public class GmailClient {
         requireWrite();
         try {
             gmail().users().threads().trash(ME, threadId).execute();
+            threadCache.invalidate(threadId);
             log.info("Moved thread {} to Trash", threadId);
         } catch (TokenResponseException e) {
             throw authorizationFailure(e);
@@ -230,6 +272,7 @@ public class GmailClient {
         requireWrite();
         try {
             gmail().users().threads().untrash(ME, threadId).execute();
+            threadCache.invalidate(threadId);
         } catch (TokenResponseException e) {
             throw authorizationFailure(e);
         } catch (IOException e) {
@@ -292,6 +335,7 @@ public class GmailClient {
      */
     public void forgetSession() {
         myEmail = null;
+        threadCache.clear();
     }
 
     private Gmail gmail() {
@@ -369,7 +413,8 @@ public class GmailClient {
                 from[1],
                 messageHeaders.getOrDefault("subject", ""),
                 internalDate(message),
-                message.getSnippet() == null ? "" : message.getSnippet());
+                message.getSnippet() == null ? "" : message.getSnippet(),
+                message.getLabelIds() != null && message.getLabelIds().contains("UNREAD"));
     }
 
     private static Map<String, String> headers(Message message) {

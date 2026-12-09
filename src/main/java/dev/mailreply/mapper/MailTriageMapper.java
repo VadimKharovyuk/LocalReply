@@ -25,7 +25,8 @@ public class MailTriageMapper {
                 entity.getCategory(),
                 entity.getPriority(),
                 entity.isNeedsReply(),
-                entity.getSummary());
+                entity.getSummary(),
+                entity.isUnread());
     }
 
     public List<MailTriageDto> toDto(List<MailTriage> entities) {
