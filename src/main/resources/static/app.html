@@ -41,6 +41,13 @@
 
 <main id="workspace" class="layout" hidden>
     <aside class="panel sidebar">
+        <div class="search-row">
+            <input id="searchInput" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="Пошук: слова, from:марія, subject:рахунок, -спам"
+                   aria-label="Пошук по листах"
+                   title="Слова — усі мають збігатися. &quot;точна фраза&quot;, from:відправник, subject:тема, -виключити. Шукає серед завантажених листів.">
+            <button id="searchClear" class="ghost search-clear" type="button" hidden aria-label="Очистити пошук">✕</button>
+        </div>
         <div class="sidebar-head">
             <button id="refreshBtn" type="button">Оновити</button>
             <button id="analyzeBtn" class="primary" type="button">Проаналізувати нові</button>

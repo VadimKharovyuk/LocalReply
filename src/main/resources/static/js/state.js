@@ -17,6 +17,7 @@ export const state = {
     jobId: null,
     jobTimer: null,
     filter: "ALL",
+    query: "",
     currentThreadId: null,
     items: [],
     models: [],

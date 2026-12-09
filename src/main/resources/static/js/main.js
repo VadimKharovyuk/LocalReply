@@ -58,6 +58,24 @@ async function init() {
         state.filter = $("categoryFilter").value;
         renderInbox();
     });
+    const search = $("searchInput");
+    const applySearch = () => {
+        state.query = search.value;
+        $("searchClear").hidden = !search.value;
+        renderInbox();
+    };
+    search.addEventListener("input", applySearch);
+    search.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && search.value) {
+            search.value = "";
+            applySearch();
+        }
+    });
+    $("searchClear").addEventListener("click", () => {
+        search.value = "";
+        applySearch();
+        search.focus();
+    });
     $("generateBtn").addEventListener("click", generateReply);
     $("copyBtn").addEventListener("click", copyDraft);
     $("logoutBtn").addEventListener("click", logout);

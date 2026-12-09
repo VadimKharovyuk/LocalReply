@@ -6,6 +6,7 @@ import { formatDate } from "./utils.js";
 import { renderThread } from "./thread.js";
 import { renderMissing } from "./reply.js";
 import { clearChat } from "./chat.js";
+import { matches, parseQuery } from "./search.js";
 
 export async function loadInbox() {
     const items = await api("/inbox");
@@ -62,9 +63,9 @@ function showListMessage(list, text) {
 
 export function renderInbox() {
     const list = $("mailList");
-    const visible = state.filter === "ALL"
-        ? state.items
-        : state.items.filter((item) => item.category === state.filter);
+    const tokens = parseQuery(state.query);
+    const visible = state.items.filter((item) =>
+        (state.filter === "ALL" || item.category === state.filter) && matches(item, tokens));
     $("filterCount").textContent = visible.length + " із " + state.items.length;
 
     if (state.items.length === 0) {
@@ -72,7 +73,9 @@ export function renderInbox() {
         return;
     }
     if (visible.length === 0) {
-        showListMessage(list, "У цій категорії листів немає.");
+        showListMessage(list, state.query.trim()
+            ? "Нічого не знайдено за запитом «" + state.query.trim() + "»."
+            : "У цій категорії листів немає.");
         return;
     }
 
@@ -119,6 +122,9 @@ export function resetWorkspace() {
     state.items = [];
     state.currentThreadId = null;
     state.filter = "ALL";
+    state.query = "";
+    $("searchInput").value = "";
+    $("searchClear").hidden = true;
     $("categoryFilter").value = "ALL";
     renderInbox();
 

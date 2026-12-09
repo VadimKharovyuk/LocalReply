@@ -45,6 +45,13 @@ header.top .subtitle {
     display: flex; flex-direction: column; min-height: 320px;
     max-height: calc(100vh - 112px); position: sticky; top: 88px; overflow: hidden;
 }
+.search-row { position: relative; padding: 12px 12px 0; }
+.search-row input { padding-right: 34px; }
+.search-clear {
+    position: absolute; right: 16px; top: 16px; padding: 2px 7px; border: 0; background: transparent;
+    font-size: 13px; line-height: 1; color: var(--color-warm-granite);
+}
+.search-clear:hover:not(:disabled) { color: var(--color-bone); }
 .sidebar-head { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
 .filter-row {
     display: flex; align-items: center; gap: 8px; padding: 8px 12px;
