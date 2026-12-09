@@ -3,6 +3,7 @@ package dev.mailreply.web;
 import dev.mailreply.exception.GmailException;
 import dev.mailreply.exception.LlmException;
 import dev.mailreply.exception.NotAuthorizedException;
+import dev.mailreply.exception.WriteDisabledException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(NotAuthorizedException.class)
     public ResponseEntity<Map<String, Object>> notAuthorized(NotAuthorizedException e) {
         return error(HttpStatus.UNAUTHORIZED, "not_authorized", e.getMessage());
+    }
+
+    @ExceptionHandler(WriteDisabledException.class)
+    public ResponseEntity<Map<String, Object>> writeDisabled(WriteDisabledException e) {
+        return error(HttpStatus.FORBIDDEN, "write_disabled", e.getMessage());
     }
 
     @ExceptionHandler(GmailException.class)

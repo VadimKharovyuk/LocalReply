@@ -11,6 +11,7 @@ export const CATEGORY_LABELS = {
 export const state = {
     authorized: false,
     configured: false,
+    canWrite: false,
     busy: false,
     analyzing: false,
     cancelling: false,

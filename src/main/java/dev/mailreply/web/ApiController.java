@@ -8,6 +8,9 @@ import dev.mailreply.dto.MailTriageDto;
 import dev.mailreply.dto.ModelsDto;
 import dev.mailreply.dto.ReplyDraft;
 import dev.mailreply.dto.ReplyRequest;
+import dev.mailreply.dto.ReplyTarget;
+import dev.mailreply.dto.SendReplyRequest;
+import dev.mailreply.dto.SendReplyResponse;
 import dev.mailreply.dto.StatusDto;
 import dev.mailreply.dto.DigestDto;
 import dev.mailreply.dto.ThreadActionsResponse;
@@ -24,7 +27,9 @@ import dev.mailreply.service.ReplyService;
 import dev.mailreply.service.ThreadAssistantService;
 import dev.mailreply.service.TriageService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -76,7 +81,8 @@ public class ApiController {
 
     @GetMapping("/status")
     public StatusDto status() {
-        return new StatusDto(auth.isAuthorized(), auth.isConfigured(), props.ollama().model());
+        return new StatusDto(auth.isAuthorized(), auth.isConfigured(), props.ollama().model(),
+                props.google().writeEnabled());
     }
 
     /**
@@ -156,5 +162,42 @@ public class ApiController {
     @GetMapping("/digest")
     public DigestDto digest(@RequestParam(defaultValue = "24") int hours) {
         return digest.build(hours);
+    }
+
+    /** Recipient and subject a reply would use; shown in the confirmation dialog. */
+    @GetMapping("/threads/{id}/reply-target")
+    public ReplyTarget replyTarget(@PathVariable String id) {
+        return gmail.replyTarget(id);
+    }
+
+    /**
+     * Sends the reply the user wrote or approved. Only on an explicit confirmation, and only
+     * to the recipient the server itself derives from the thread.
+     */
+    @PostMapping("/threads/{id}/send")
+    public SendReplyResponse send(@PathVariable String id, @Valid @RequestBody SendReplyRequest request) {
+        if (!request.confirm()) {
+            throw new IllegalArgumentException("Sending requires explicit confirmation");
+        }
+        ReplyTarget target = gmail.replyTarget(id);
+        if (!target.to().equalsIgnoreCase(request.to().strip())) {
+            throw new IllegalArgumentException("The recipient changed; reopen the thread and try again");
+        }
+        String messageId = gmail.sendReply(id, request.body());
+        return new SendReplyResponse(target.to(), target.subject(), messageId);
+    }
+
+    /** Moves the thread to Gmail Trash (recoverable) and drops it from the local cache. */
+    @PostMapping("/threads/{id}/trash")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void trash(@PathVariable String id) {
+        gmail.trashThread(id);
+        triage.evict(id);
+    }
+
+    @PostMapping("/threads/{id}/untrash")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void untrash(@PathVariable String id) {
+        gmail.untrashThread(id);
     }
 }

@@ -10,6 +10,7 @@ import { analyze, cancelAnalyze, restoreJob } from "./jobs.js";
 import { copyDraft, generateReply } from "./reply.js";
 import { askActions, sendChatQuestion } from "./chat.js";
 import { hideDigest, showDigest } from "./digest.js";
+import { cancelSend, confirmSend, openSendDialog, trashCurrent } from "./actions.js";
 
 /** Reply / Bot tabs on the right side. */
 function initTabs() {
@@ -78,6 +79,10 @@ async function init() {
     });
     $("generateBtn").addEventListener("click", generateReply);
     $("copyBtn").addEventListener("click", copyDraft);
+    $("sendBtn").addEventListener("click", openSendDialog);
+    $("sendConfirm").addEventListener("click", confirmSend);
+    $("sendCancel").addEventListener("click", cancelSend);
+    $("trashBtn").addEventListener("click", trashCurrent);
     $("logoutBtn").addEventListener("click", logout);
     $("chatForm").addEventListener("submit", (event) => {
         event.preventDefault();

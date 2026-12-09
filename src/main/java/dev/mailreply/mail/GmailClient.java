@@ -2,17 +2,24 @@ package dev.mailreply.mail;
 
 import com.google.api.client.auth.oauth2.Credential;
 import com.google.api.client.auth.oauth2.TokenResponseException;
+import com.google.api.client.googleapis.json.GoogleJsonResponseException;
+import com.google.api.client.http.HttpBackOffIOExceptionHandler;
+import com.google.api.client.http.HttpBackOffUnsuccessfulResponseHandler;
+import com.google.api.client.http.HttpRequestInitializer;
 import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.client.util.ExponentialBackOff;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.services.gmail.Gmail;
 import com.google.api.services.gmail.model.Message;
 import com.google.api.services.gmail.model.MessagePart;
 import dev.mailreply.config.AppProperties;
 import dev.mailreply.dto.MailHeader;
+import dev.mailreply.dto.ReplyTarget;
 import dev.mailreply.dto.ThreadMessage;
 import dev.mailreply.dto.ThreadView;
 import dev.mailreply.exception.GmailException;
 import dev.mailreply.exception.NotAuthorizedException;
+import dev.mailreply.exception.WriteDisabledException;
 import org.jsoup.Jsoup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +39,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Minimal read-only Gmail facade.
+ * Minimal Gmail facade: read-only by default; with {@code app.google.write-enabled} it can
+ * also send a reply and move a thread to Trash (never permanent deletion).
  *
  * <p>Uses {@code metadata} format for the inbox and {@code full} only when a thread is
  * opened. Message bodies are never written to the database.</p>
@@ -138,6 +146,119 @@ public class GmailClient {
         }
     }
 
+    /** Who a reply would go to (Reply-To, else From of the last incoming message). */
+    public ReplyTarget replyTarget(String threadId) {
+        requireWrite();
+        try {
+            return target(gmail(), threadId).target();
+        } catch (TokenResponseException e) {
+            throw authorizationFailure(e);
+        } catch (IOException e) {
+            throw writeFailure("Failed to prepare the reply", e);
+        }
+    }
+
+    /**
+     * Sends {@code body} as a reply in the thread. The recipient is computed here from the
+     * thread, never taken from the caller.
+     *
+     * @return the id of the sent message
+     */
+    public String sendReply(String threadId, String body) {
+        requireWrite();
+        if (body == null || body.isBlank()) {
+            throw new IllegalArgumentException("Reply text is empty");
+        }
+        try {
+            Gmail gmail = gmail();
+            ReplyContext context = target(gmail, threadId);
+            String mime = ReplyMime.build(myEmail(gmail), context.target().to(), context.target().subject(),
+                    body, context.messageId(), context.references());
+            Message outgoing = new Message().setRaw(ReplyMime.toRaw(mime)).setThreadId(threadId);
+            Message sent = gmail.users().messages().send(ME, outgoing).execute();
+            log.info("Sent a reply in thread {}", threadId);
+            return sent.getId();
+        } catch (TokenResponseException e) {
+            throw authorizationFailure(e);
+        } catch (IOException e) {
+            throw writeFailure("Failed to send the reply", e);
+        }
+    }
+
+    /** Moves the thread to Gmail Trash (recoverable for 30 days). */
+    public void trashThread(String threadId) {
+        requireWrite();
+        try {
+            gmail().users().threads().trash(ME, threadId).execute();
+            log.info("Moved thread {} to Trash", threadId);
+        } catch (TokenResponseException e) {
+            throw authorizationFailure(e);
+        } catch (IOException e) {
+            throw writeFailure("Failed to move the thread to Trash", e);
+        }
+    }
+
+    /** Undoes {@link #trashThread}. */
+    public void untrashThread(String threadId) {
+        requireWrite();
+        try {
+            gmail().users().threads().untrash(ME, threadId).execute();
+        } catch (TokenResponseException e) {
+            throw authorizationFailure(e);
+        } catch (IOException e) {
+            throw writeFailure("Failed to restore the thread from Trash", e);
+        }
+    }
+
+    private record ReplyContext(ReplyTarget target, String messageId, String references) {
+    }
+
+    private ReplyContext target(Gmail gmail, String threadId) throws IOException {
+        var thread = gmail.users().threads().get(ME, threadId)
+                .setFormat("metadata")
+                .setMetadataHeaders(List.of("From", "Reply-To", "Subject", "Message-ID", "References"))
+                .execute();
+        List<Message> raw = thread.getMessages() == null ? List.of() : new ArrayList<>(thread.getMessages());
+        if (raw.isEmpty()) {
+            throw new IllegalArgumentException("Thread " + threadId + " has no messages");
+        }
+        raw.sort(Comparator.comparingLong(GmailClient::internalDateMillis));
+        String me = myEmail(gmail);
+
+        Message last = null;
+        for (int i = raw.size() - 1; i >= 0 && last == null; i--) {
+            if (!parseFrom(headers(raw.get(i)).getOrDefault("from", ""))[1].equalsIgnoreCase(me)) {
+                last = raw.get(i);
+            }
+        }
+        if (last == null) {
+            throw new IllegalArgumentException("There is no incoming message in this thread to reply to");
+        }
+        Map<String, String> h = headers(last);
+        String replyTo = h.getOrDefault("reply-to", "");
+        String address = parseFrom(replyTo.isBlank() ? h.getOrDefault("from", "") : replyTo)[1];
+        if (!ReplyMime.isEmail(address)) {
+            throw new IllegalArgumentException("Cannot determine the recipient of this thread");
+        }
+        String subject = ReplyMime.replySubject(headers(raw.get(0)).getOrDefault("subject", ""));
+        return new ReplyContext(new ReplyTarget(address.strip(), subject),
+                h.getOrDefault("message-id", ""), h.getOrDefault("references", ""));
+    }
+
+    private void requireWrite() {
+        if (!props.google().writeEnabled()) {
+            throw new WriteDisabledException();
+        }
+    }
+
+    private static RuntimeException writeFailure(String what, IOException e) {
+        if (e instanceof GoogleJsonResponseException g && g.getStatusCode() == 403) {
+            return new GmailException(what + ": Gmail не дозволяє цю дію. Натисніть «Вийти» і підключіть Gmail заново, "
+                    + "щоб надати доступ на надсилання та видалення.", e);
+        }
+        return new GmailException(what + ": " + e.getMessage(), e);
+    }
+
     /**
      * Drops per-session caches (for example the account address) after logout,
      * so a different Google account starts clean.
@@ -156,8 +277,36 @@ public class GmailClient {
         if (credential == null) {
             throw new NotAuthorizedException();
         }
-        return new Gmail.Builder(transport(), GsonFactory.getDefaultInstance(), credential)
+        return new Gmail.Builder(transport(), GsonFactory.getDefaultInstance(), resilient(credential))
                 .setApplicationName(APPLICATION_NAME)
+                .build();
+    }
+
+    /**
+     * The default read timeout is only 20 s and nothing is retried, so a slow or flaky
+     * connection fails a whole inbox analysis. Use longer timeouts and retry timeouts,
+     * 429 and 5xx with exponential backoff (up to ~30 s per request).
+     */
+    private static HttpRequestInitializer resilient(Credential credential) {
+        return request -> {
+            credential.initialize(request);
+            request.setConnectTimeout(30_000);
+            request.setReadTimeout(60_000);
+            request.setIOExceptionHandler(new HttpBackOffIOExceptionHandler(backOff()));
+            var previous = request.getUnsuccessfulResponseHandler();
+            var retry = new HttpBackOffUnsuccessfulResponseHandler(backOff())
+                    .setBackOffRequired(response -> response.getStatusCode() >= 500
+                            || response.getStatusCode() == 429);
+            request.setUnsuccessfulResponseHandler((req, response, supportsRetry) ->
+                    (previous != null && previous.handleResponse(req, response, supportsRetry))
+                            || retry.handleResponse(req, response, supportsRetry));
+        };
+    }
+
+    private static ExponentialBackOff backOff() {
+        return new ExponentialBackOff.Builder()
+                .setInitialIntervalMillis(500)
+                .setMaxElapsedTimeMillis(30_000)
                 .build();
     }
 

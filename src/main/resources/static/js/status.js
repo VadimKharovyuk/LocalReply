@@ -5,10 +5,12 @@ import { setBanner, updateAnalyzeControls, withBusy } from "./ui.js";
 import { resetJobState } from "./jobs.js";
 import { resetWorkspace } from "./inbox.js";
 import { hideDigest } from "./digest.js";
+import { updateWriteControls } from "./actions.js";
 
 export function applyStatus(status) {
     state.authorized = Boolean(status.authorized);
     state.configured = Boolean(status.configured);
+    state.canWrite = Boolean(status.canWrite);
     if (status.model) {
         state.defaultModel = status.model;
     }
@@ -24,6 +26,7 @@ export function applyStatus(status) {
             : "Файл credentials/client_secret.json не знайдено — дивіться README.";
     }
     updateAnalyzeControls();
+    updateWriteControls();
 }
 
 export async function loadStatus() {

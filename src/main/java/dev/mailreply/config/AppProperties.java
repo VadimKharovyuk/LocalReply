@@ -1,6 +1,7 @@
 package dev.mailreply.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -12,7 +13,23 @@ import java.util.List;
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(Google google, Ollama ollama, Inbox inbox, Prefilter prefilter) {
 
-    public record Google(Path clientSecretFile, Path tokensDir) {
+    /**
+     * @param writeEnabled opt-in: also request the Gmail scope that allows sending a reply
+     *                     and moving threads to Trash. Off by default (read-only).
+     */
+    public record Google(Path clientSecretFile, Path tokensDir, boolean writeEnabled) {
+
+        // Several constructors: tell Spring Boot which one binds the properties.
+        @ConstructorBinding
+        public Google(Path clientSecretFile, Path tokensDir, boolean writeEnabled) {
+            this.clientSecretFile = clientSecretFile;
+            this.tokensDir = tokensDir;
+            this.writeEnabled = writeEnabled;
+        }
+
+        public Google(Path clientSecretFile, Path tokensDir) {
+            this(clientSecretFile, tokensDir, false);
+        }
     }
 
     public record Ollama(String baseUrl, String model, Boolean think, int numCtx, Duration timeout) {

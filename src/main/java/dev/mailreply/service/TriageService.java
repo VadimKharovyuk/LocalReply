@@ -187,6 +187,11 @@ public class TriageService {
         repository.deleteAll();
     }
 
+    /** Removes one cached summary, for example after the thread was moved to Trash. */
+    public void evict(String threadId) {
+        repository.deleteById(threadId);
+    }
+
     private MailTriage analyze(MailHeader header, String model) {
         MailTriage triage = new MailTriage();
         triage.setThreadId(header.threadId());

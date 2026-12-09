@@ -206,3 +206,19 @@ header.top .subtitle {
     header.top { padding: 0 14px; height: auto; min-height: 56px; flex-wrap: wrap; padding-block: 10px; }
     .banner { width: calc(100% - 24px); }
 }
+
+/* Write actions: trash button, undo bar, send confirmation */
+.trash-btn { padding: 4px 10px; font-size: 12px; margin-left: 8px; }
+.undo-bar { display: flex; align-items: center; gap: 12px; }
+.undo-bar button { margin-left: auto; padding: 4px 10px; font-size: 13px; }
+.send-dialog {
+    width: min(640px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--color-ash-stroke);
+    border-radius: var(--radius-lg); background: var(--color-obsidian-canvas); color: var(--color-bone);
+}
+.send-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.send-dialog h2 { font-size: 22px; margin-bottom: 16px; }
+.send-meta { display: grid; grid-template-columns: 60px 1fr; gap: 6px 12px; margin: 0 0 16px; font-size: 14px; }
+.send-meta dt { font: 400 12px/1.6 var(--font-geist-mono); text-transform: uppercase; color: var(--color-warm-granite); }
+.send-meta dd { margin: 0; overflow-wrap: anywhere; }
+.send-dialog textarea { min-height: 220px; font: 14px/1.55 var(--font-geist-mono); }
+.send-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

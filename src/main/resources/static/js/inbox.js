@@ -7,6 +7,7 @@ import { renderThread } from "./thread.js";
 import { renderMissing } from "./reply.js";
 import { clearChat } from "./chat.js";
 import { matches, parseQuery } from "./search.js";
+import { hideUndo, updateWriteControls } from "./actions.js";
 
 export async function loadInbox() {
     const items = await api("/inbox");
@@ -115,10 +116,28 @@ export async function openThread(threadId) {
         clearChat();
         renderThread(thread);
         renderInbox();
+        updateWriteControls();
     });
 }
 
+/** Clears the opened thread, the draft and the chat (after Trash or logout). */
+export function resetThreadView() {
+    state.currentThreadId = null;
+    $("threadSubject").textContent = "Оберіть лист";
+    $("threadCount").textContent = "";
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Виберіть лист зі списку ліворуч.";
+    $("messages").replaceChildren(empty);
+    clearChat();
+    $("notes").value = "";
+    $("draft").value = "";
+    renderMissing([]);
+    updateWriteControls();
+}
+
 export function resetWorkspace() {
+    hideUndo();
     state.items = [];
     state.currentThreadId = null;
     state.filter = "ALL";

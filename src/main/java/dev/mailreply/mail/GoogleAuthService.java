@@ -24,24 +24,31 @@ import java.util.UUID;
  * Owns the OAuth 2.0 flow for a Google "Desktop app" client.
  *
  * <p>The flow is initialized lazily so the application can start (and show setup
- * instructions) before {@code client_secret.json} exists. Only the read-only Gmail
- * scope is requested, so the assistant can never send or modify mail.</p>
+ * instructions) before {@code client_secret.json} exists. By default only the read-only
+ * Gmail scope is requested, so the assistant can never send or modify mail. With
+ * {@code app.google.write-enabled=true} the {@code gmail.modify} scope is requested
+ * instead, which allows sending a reply and moving threads to Trash (never permanent
+ * deletion).</p>
  */
 @Service
 public class GoogleAuthService {
 
     private static final Logger log = LoggerFactory.getLogger(GoogleAuthService.class);
     private static final String USER = "user";
-    private static final List<String> SCOPES = List.of(GmailScopes.GMAIL_READONLY);
 
     private final AppProperties props;
     private final String redirectUri;
+
+    private final List<String> scopes;
 
     private volatile GoogleAuthorizationCodeFlow flow;
     private volatile String state;
 
     public GoogleAuthService(AppProperties props, @Value("${server.port:8080}") int port) {
         this.props = props;
+        this.scopes = props.google().writeEnabled()
+                ? List.of(GmailScopes.GMAIL_MODIFY)
+                : List.of(GmailScopes.GMAIL_READONLY);
         this.redirectUri = "http://localhost:" + port + "/auth/callback";
     }
 
@@ -171,7 +178,7 @@ public class GoogleAuthService {
                         new NetHttpTransport(),
                         GsonFactory.getDefaultInstance(),
                         secrets,
-                        SCOPES)
+                        scopes)
                         .setDataStoreFactory(new FileDataStoreFactory(tokensDir.toFile()))
                         .setAccessType("offline")
                         .build();

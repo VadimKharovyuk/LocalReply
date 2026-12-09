@@ -25,10 +25,28 @@
 </header>
 
 <div id="banner" class="banner" hidden role="status"></div>
+<div id="undoBar" class="banner success undo-bar" hidden role="status">
+    <span id="undoText"></span>
+    <button id="undoTrashBtn" class="ghost" type="button">Скасувати</button>
+</div>
+
+<dialog id="sendDialog" class="send-dialog" aria-labelledby="sendTitle">
+    <h2 id="sendTitle">Надіслати відповідь?</h2>
+    <dl class="send-meta">
+        <dt>Кому</dt><dd id="sendTo"></dd>
+        <dt>Тема</dt><dd id="sendSubject"></dd>
+    </dl>
+    <label class="field-label" for="sendBody">Текст (можна поправити)</label>
+    <textarea id="sendBody"></textarea>
+    <div class="send-actions">
+        <button id="sendCancel" type="button">Скасувати</button>
+        <button id="sendConfirm" class="primary" type="button">Надіслати</button>
+    </div>
+</dialog>
 
 <section id="authPanel" class="panel auth-panel" hidden>
     <h2>Підключіть Gmail</h2>
-    <p>Застосунок працює лише на цьому комп’ютері, має доступ тільки для читання й не надсилає листи.</p>
+    <p>Застосунок працює лише на цьому комп’ютері, за замовчуванням має доступ лише для читання й нічого не надсилає. Надсилання та кошик вмикаються окремою опцією.</p>
     <ol>
         <li>Створіть OAuth client типу <b>Desktop app</b> у Google Cloud і увімкніть Gmail API.</li>
         <li>Збережіть завантажений JSON як <code>credentials/client_secret.json</code> у каталозі проєкту.</li>
@@ -95,6 +113,8 @@
             <div class="thread-head">
                 <h2 id="threadSubject">Оберіть лист</h2>
                 <span id="threadCount" class="count"></span>
+                <button id="trashBtn" class="ghost trash-btn" type="button" hidden
+                        title="Перенести лист у кошик Gmail (можна повернути)">У кошик</button>
             </div>
             <div id="messages" class="messages">
                 <div class="empty">Виберіть лист зі списку ліворуч.</div>
@@ -156,6 +176,8 @@
                     <textarea id="draft" placeholder="Тут з’явиться чернетка…"></textarea>
                     <div class="draft-actions">
                         <button id="copyBtn" type="button">Скопіювати</button>
+                        <button id="sendBtn" class="primary" type="button" hidden
+                                title="Надіслати чернетку відповіддю на цей лист (після підтвердження)">Надіслати…</button>
                         <span id="activity" class="activity"></span>
                     </div>
                 </div>
