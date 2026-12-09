@@ -34,6 +34,8 @@ public class OllamaClient {
 
     private static final Logger log = LoggerFactory.getLogger(OllamaClient.class);
     private static final double TEMPERATURE = 0.3;
+    /** Upper bound for the automatic retry after an empty answer. */
+    private static final int MAX_RETRY_TOKENS = 4096;
 
     private final RestClient rest;
     private final AppProperties.Ollama cfg;
@@ -122,7 +124,49 @@ public class OllamaClient {
     public <T> T chatJson(String model, String system, String user,
                           Map<String, Object> schema, Class<T> type, int maxTokens) {
         String effectiveModel = resolveModel(model);
+        try {
+            JsonNode response = send(effectiveModel, system, user, schema, maxTokens);
+            // Empty content with a token cap usually means the model spent the whole budget
+            // (often on hidden reasoning) before writing the answer: retry once with more room.
+            if (contentOf(response).isBlank() && maxTokens > 0
+                    && response != null && response.path("error").asText("").isBlank()) {
+                int bigger = Math.min(maxTokens * 4, MAX_RETRY_TOKENS);
+                log.info("Model {} returned no content within {} tokens (done_reason={}); retrying with {}",
+                        effectiveModel, maxTokens, response.path("done_reason").asText("?"), bigger);
+                response = send(effectiveModel, system, user, schema, bigger);
+            }
 
+            if (response == null) {
+                throw new LlmException("Ollama returned an empty response");
+            }
+            if (!response.path("error").asText("").isBlank()) {
+                throw new LlmException("Ollama error: " + response.path("error").asText());
+            }
+            String content = contentOf(response);
+            if (content.isBlank()) {
+                String reason = response.path("done_reason").asText("");
+                boolean thinkingOnly = !response.path("message").path("thinking").asText("").isBlank();
+                throw new LlmException("Ollama returned no message content from " + effectiveModel
+                        + (reason.isBlank() ? "" : " (done_reason=" + reason + ")")
+                        + (thinkingOnly ? ": the model only produced reasoning. Pick a non-thinking model"
+                        + " or raise the token limit." : ". Check that this model can generate text."));
+            }
+            return mapper.readValue(stripCodeFence(content), type);
+        } catch (LlmException e) {
+            throw e;
+        } catch (Exception e) {
+            log.debug("Ollama request failed for model {}", effectiveModel, e);
+            throw new LlmException(
+                    "Ollama call failed for " + effectiveModel + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static String contentOf(JsonNode response) {
+        return response == null ? "" : response.path("message").path("content").asText("");
+    }
+
+    private JsonNode send(String effectiveModel, String system, String user,
+                          Map<String, Object> schema, int maxTokens) {
         Map<String, Object> options = new LinkedHashMap<>();
         options.put("temperature", TEMPERATURE);
         options.put("num_ctx", Math.max(512, cfg.numCtx()));
@@ -142,32 +186,12 @@ public class OllamaClient {
                 Map.of("role", "system", "content", system),
                 Map.of("role", "user", "content", user)));
 
-        try {
-            JsonNode response = rest.post()
-                    .uri("/api/chat")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(JsonNode.class);
-
-            if (response == null) {
-                throw new LlmException("Ollama returned an empty response");
-            }
-            if (!response.path("error").asText("").isBlank()) {
-                throw new LlmException("Ollama error: " + response.path("error").asText());
-            }
-            String content = response.path("message").path("content").asText("");
-            if (content.isBlank()) {
-                throw new LlmException("Ollama returned no message content");
-            }
-            return mapper.readValue(stripCodeFence(content), type);
-        } catch (LlmException e) {
-            throw e;
-        } catch (Exception e) {
-            log.debug("Ollama request failed for model {}", effectiveModel, e);
-            throw new LlmException(
-                    "Ollama call failed for " + effectiveModel + ": " + e.getMessage(), e);
-        }
+        return rest.post()
+                .uri("/api/chat")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(JsonNode.class);
     }
 
     /**

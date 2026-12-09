@@ -24,7 +24,7 @@ public class ReplyService {
     /**
      * A reply draft is a few paragraphs; this cap keeps generation predictable.
      */
-    private static final int MAX_OUTPUT_TOKENS = 700;
+    private static final int MAX_OUTPUT_TOKENS = 1200;
 
     private static final String SYSTEM = """
             You turn the user's short notes into a ready-to-send email reply.
