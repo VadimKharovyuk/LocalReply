@@ -145,7 +145,7 @@ JSON `{answer, missing_info}`; `missing_info` заполняется, тольк
 
 | Параметр | По умолчанию | Смысл |
 |---|---:|---|
-| `app.inbox.max-messages` | `50` | Сколько сообщений запросить у Gmail. В коде ограничено 500. |
+| `app.inbox.max-messages` | `100` | Сколько сообщений запросить у Gmail. В коде ограничено 500. |
 | `app.inbox.analyze-batch-size` | `20` | Сколько новых тредов анализировать за один прогон. |
 | `app.inbox.query` | `in:inbox newer_than:7d` | Какие письма считать входящими. |
 | `app.inbox.max-chars-per-message` | `2000` | Обрезка каждого сообщения при загрузке. |
@@ -420,7 +420,7 @@ app.ollama.timeout=5m
 | `app.ollama.num-ctx` | `4096` | Размер контекста. |
 | `app.ollama.timeout` | `5m` | Таймаут чтения ответа. |
 | `app.inbox.query` | `in:inbox newer_than:7d` | Gmail-запрос для списка. |
-| `app.inbox.max-messages` | `50` | Максимум сообщений за один анализ (в коде ограничено 500). |
+| `app.inbox.max-messages` | `100` | Максимум сообщений за один анализ (в коде ограничено 500). |
 | `app.inbox.analyze-batch-size` | `20` | Сколько новых тредов обрабатывать за один прогон. |
 | `app.inbox.max-chars-per-message` | `2000` | Обрезка одного письма. |
 | `app.inbox.max-thread-chars` | `6000` | Бюджет символов на тред в промпте ответа. |

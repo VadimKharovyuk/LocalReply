@@ -46,7 +46,7 @@ function renderJob(job) {
         parts.push("готово: " + job.analyzed);
     }
     if (job.remaining > 0) {
-        parts.push("у наступний раз: " + job.remaining);
+        parts.push("у черзі: " + job.remaining);
     }
     $("analyzeCount").textContent = parts.join(" · ");
 

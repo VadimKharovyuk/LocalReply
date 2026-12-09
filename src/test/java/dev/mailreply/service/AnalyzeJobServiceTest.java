@@ -34,14 +34,21 @@ class AnalyzeJobServiceTest {
     }
 
     @Test
-    void reportsPlanProgressAndCompletion() {
+    void keepsAnalyzingBatchesUntilNothingIsLeft() {
         TriageService triage = mock(TriageService.class);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
         when(triage.analyzeNew(anyString(), any(AnalyzeProgress.class))).thenAnswer(invocation -> {
             AnalyzeProgress progress = invocation.getArgument(1);
-            progress.onPlan(3, 2, 1);
-            progress.onProgress(0, 2, 0, "first");
-            progress.onProgress(1, 2, 1, "first");
-            progress.onProgress(2, 2, 2, "second");
+            if (calls.incrementAndGet() == 1) {
+                progress.onPlan(3, 2, 1);
+                progress.onProgress(0, 2, 0, "first");
+                progress.onProgress(1, 2, 1, "first");
+                progress.onProgress(2, 2, 2, "second");
+            } else {
+                progress.onPlan(1, 1, 0);
+                progress.onProgress(0, 1, 0, "third");
+                progress.onProgress(1, 1, 1, "third");
+            }
             return List.of();
         });
 
@@ -52,12 +59,35 @@ class AnalyzeJobServiceTest {
 
         AnalyzeJobDto finished = awaitFinished();
         assertEquals("DONE", finished.status());
+        assertEquals(2, calls.get());
         assertEquals(3, finished.totalNew());
-        assertEquals(2, finished.batchTotal());
-        assertEquals(2, finished.processed());
-        assertEquals(2, finished.analyzed());
-        assertEquals(1, finished.remaining());
+        assertEquals(3, finished.batchTotal());
+        assertEquals(3, finished.processed());
+        assertEquals(3, finished.analyzed());
+        assertEquals(0, finished.remaining());
         assertNotNull(finished.finishedAt());
+    }
+
+    @Test
+    void stopsWhenABatchMakesNoProgress() {
+        TriageService triage = mock(TriageService.class);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        when(triage.analyzeNew(anyString(), any(AnalyzeProgress.class))).thenAnswer(invocation -> {
+            AnalyzeProgress progress = invocation.getArgument(1);
+            calls.incrementAndGet();
+            // Every thread fails in the model: nothing analyzed, still "remaining".
+            progress.onPlan(2, 2, 2);
+            progress.onProgress(2, 2, 0, "broken");
+            return List.of();
+        });
+
+        service = new AnalyzeJobService(triage, properties());
+        service.start(null);
+
+        AnalyzeJobDto finished = awaitFinished();
+        assertEquals("DONE", finished.status());
+        assertEquals(1, calls.get());
+        assertEquals(2, finished.remaining());
     }
 
     @Test

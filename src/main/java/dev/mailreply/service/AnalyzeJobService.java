@@ -22,6 +22,9 @@ import java.util.concurrent.Executors;
 @Service
 public class AnalyzeJobService {
 
+    /** Safety cap: batches per run (20 threads each by default). */
+    private static final int MAX_ROUNDS = 25;
+
     private static final Logger log = LoggerFactory.getLogger(AnalyzeJobService.class);
 
     private final TriageService triage;
@@ -102,7 +105,17 @@ public class AnalyzeJobService {
 
     private void run(Job job) {
         try {
-            triage.analyzeNew(job.model, job);
+            // analyzeNew handles one batch; keep going until everything new is analyzed,
+            // so the user does not have to press the button several times.
+            for (int round = 0; round < MAX_ROUNDS && !job.isCancelled(); round++) {
+                int analyzedBefore = job.analyzed;
+                triage.analyzeNew(job.model, job);
+                boolean progressed = job.analyzed > analyzedBefore;
+                if (job.remaining == 0 || !progressed) {
+                    break;
+                }
+                job.nextRound();
+            }
             job.finish(job.isCancelled() ? Status.CANCELLED : Status.DONE, null);
         } catch (Exception e) {
             log.warn("Inbox analysis job {} failed: {}", job.id, e.getMessage());
@@ -140,6 +153,9 @@ public class AnalyzeJobService {
         private String error;
         private Instant finishedAt;
         private volatile boolean cancelled;
+        // Totals of the rounds that already finished, so progress is cumulative per run.
+        private int carriedProcessed;
+        private int carriedAnalyzed;
 
         private Job(String id, String model) {
             this.id = id;
@@ -148,16 +164,21 @@ public class AnalyzeJobService {
 
         @Override
         public synchronized void onPlan(int totalNew, int batchTotal, int remaining) {
-            this.totalNew = totalNew;
-            this.batchTotal = batchTotal;
+            this.totalNew = carriedProcessed + totalNew;
+            this.batchTotal = carriedProcessed + totalNew; // whole run, not just this batch
             this.remaining = remaining;
+        }
+
+        /** Called between batches: remembers what is done and keeps the bar going. */
+        private synchronized void nextRound() {
+            carriedProcessed = processed;
+            carriedAnalyzed = analyzed;
         }
 
         @Override
         public synchronized void onProgress(int processed, int batchTotal, int analyzed, String current) {
-            this.processed = processed;
-            this.batchTotal = batchTotal;
-            this.analyzed = analyzed;
+            this.processed = carriedProcessed + processed;
+            this.analyzed = carriedAnalyzed + analyzed;
             this.currentSubject = current;
         }
 
