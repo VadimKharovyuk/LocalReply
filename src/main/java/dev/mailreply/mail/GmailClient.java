@@ -68,37 +68,64 @@ public class GmailClient {
     }
 
     /**
-     * Latest inbox messages, one per thread (Gmail returns the newest first).
+     * Latest inbox threads, one header per thread (Gmail returns the newest first).
      */
     public List<MailHeader> listInbox(String query, int maxMessages) {
+        return listInbox(query, maxMessages, Map.of());
+    }
+
+    /**
+     * Like {@link #listInbox(String, int)}, but a thread whose newest message id equals the one
+     * in {@code knownMessageIds} (thread id to message id) is returned as a bare placeholder
+     * (ids only) without another API call. This keeps frequent polling cheap: a quiet inbox
+     * costs one {@code messages.list} request.
+     */
+    public List<MailHeader> listInbox(String query, int maxMessages, Map<String, String> knownMessageIds) {
+        // The limit counts THREADS: Gmail lists messages, and many messages of one chatty thread
+        // would otherwise leave only a handful of threads. Page until enough threads are found.
         int limit = Math.max(0, Math.min(maxMessages, 500));
         if (limit == 0) {
             return List.of();
         }
+        int scanCap = Math.min(limit * 10, 2000);
         try {
             Gmail gmail = gmail();
-            var refs = gmail.users().messages().list(ME)
-                    .setQ(query)
-                    .setMaxResults((long) limit)
-                    .execute()
-                    .getMessages();
-            if (refs == null || refs.isEmpty()) {
-                return List.of();
-            }
-
             Map<String, MailHeader> byThread = new LinkedHashMap<>();
-            for (Message ref : refs) {
-                if (ref.getThreadId() == null || ref.getId() == null
-                        || byThread.containsKey(ref.getThreadId())) {
-                    continue;
-                }
-                Message message = gmail.users().messages().get(ME, ref.getId())
-                        .setFormat("metadata")
-                        .setMetadataHeaders(List.of("From", "Subject"))
+            String pageToken = null;
+            int scanned = 0;
+            do {
+                var response = gmail.users().messages().list(ME)
+                        .setQ(query)
+                        .setMaxResults(100L)
+                        .setPageToken(pageToken)
                         .execute();
-                byThread.put(ref.getThreadId(), toHeader(message));
-            }
-            log.debug("Loaded {} inbox threads", byThread.size());
+                var refs = response.getMessages();
+                if (refs == null || refs.isEmpty()) {
+                    break;
+                }
+                for (Message ref : refs) {
+                    scanned++;
+                    if (ref.getThreadId() == null || ref.getId() == null
+                            || byThread.containsKey(ref.getThreadId())) {
+                        continue;
+                    }
+                    if (ref.getId().equals(knownMessageIds.get(ref.getThreadId()))) {
+                        byThread.put(ref.getThreadId(),
+                                new MailHeader(ref.getId(), ref.getThreadId(), "", "", "", null, ""));
+                    } else {
+                        Message message = gmail.users().messages().get(ME, ref.getId())
+                                .setFormat("metadata")
+                                .setMetadataHeaders(List.of("From", "Subject"))
+                                .execute();
+                        byThread.put(ref.getThreadId(), toHeader(message));
+                    }
+                    if (byThread.size() >= limit) {
+                        break;
+                    }
+                }
+                pageToken = response.getNextPageToken();
+            } while (pageToken != null && byThread.size() < limit && scanned < scanCap);
+            log.debug("Loaded {} inbox threads from {} messages", byThread.size(), scanned);
             return List.copyOf(byThread.values());
         } catch (TokenResponseException e) {
             throw authorizationFailure(e);

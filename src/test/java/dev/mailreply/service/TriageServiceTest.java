@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -43,7 +44,7 @@ class TriageServiceTest {
 
         MailHeader header = new MailHeader("m1", "t1", "Олена", "olena@example.com",
                 "Рахунок", Instant.now(), "Короткий уривок про рахунок");
-        when(gmail.listInbox(anyString(), anyInt())).thenReturn(List.of(header));
+        when(gmail.listInbox(anyString(), anyInt(), anyMap())).thenReturn(List.of(header));
         when(repository.findAllById(anyList())).thenReturn(List.of());
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(ollama.chatJson(anyString(), anyString(), anyString(), anyMap(),
@@ -73,7 +74,7 @@ class TriageServiceTest {
 
         MailHeader header = new MailHeader("m1", "t1", "Олена", "olena@example.com",
                 "Рахунок", Instant.now(), "");
-        when(gmail.listInbox(anyString(), anyInt())).thenReturn(List.of(header));
+        when(gmail.listInbox(anyString(), anyInt(), anyMap())).thenReturn(List.of(header));
         when(gmail.getThread("t1")).thenReturn(new ThreadView("t1", "Рахунок", List.of(
                 new ThreadMessage("m1", "Олена", "olena@example.com", Instant.now(),
                         "Повний текст листа", false))));

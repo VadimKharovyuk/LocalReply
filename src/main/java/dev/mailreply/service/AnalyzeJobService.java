@@ -37,6 +37,15 @@ public class AnalyzeJobService {
 
     private final Object lock = new Object();
     private volatile Job current;
+    /** Recent runs by id, so a UI polling an older run still finds it after a newer one started. */
+    private final java.util.Map<String, Job> recent = new java.util.LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, Job> eldest) {
+            return size() > 10;
+        }
+    };
+    /** Model of the last run the user started; the background poller reuses it. */
+    private volatile String preferredModel;
 
     public AnalyzeJobService(TriageService triage, AppProperties props) {
         this.triage = triage;
@@ -47,15 +56,35 @@ public class AnalyzeJobService {
      * Starts a run, or returns the one that is already running.
      */
     public AnalyzeJobDto start(String requestedModel) {
+        return start(requestedModel, false);
+    }
+
+    /**
+     * Run started by the scheduler: uses the model of the last manual run and logs quietly.
+     * Does nothing when a run is already active.
+     */
+    public AnalyzeJobDto startBackground() {
+        return start(preferredModel, true);
+    }
+
+    private AnalyzeJobDto start(String requestedModel, boolean background) {
         synchronized (lock) {
             Job active = current;
             if (active != null && active.isRunning()) {
                 return active.snapshot();
             }
+            if (!background && requestedModel != null && !requestedModel.isBlank()) {
+                preferredModel = requestedModel.strip();
+            }
             Job job = new Job(UUID.randomUUID().toString(), resolveModel(requestedModel));
             current = job;
+            recent.put(job.id, job);
             worker.submit(() -> run(job));
-            log.info("Started inbox analysis job {} with model {}", job.id, job.model);
+            if (background) {
+                log.debug("Started background inbox check {} with model {}", job.id, job.model);
+            } else {
+                log.info("Started inbox analysis job {} with model {}", job.id, job.model);
+            }
             return job.snapshot();
         }
     }
@@ -96,8 +125,11 @@ public class AnalyzeJobService {
     }
 
     private Job requireJob(String id) {
-        Job job = current;
-        if (job == null || !job.id.equals(id)) {
+        Job job;
+        synchronized (lock) {
+            job = recent.get(id);
+        }
+        if (job == null) {
             throw new IllegalArgumentException("Unknown analysis job: " + id);
         }
         return job;
@@ -109,7 +141,17 @@ public class AnalyzeJobService {
             // so the user does not have to press the button several times.
             for (int round = 0; round < MAX_ROUNDS && !job.isCancelled(); round++) {
                 int analyzedBefore = job.analyzed;
-                triage.analyzeNew(job.model, job);
+                try {
+                    triage.analyzeNew(job.model, job);
+                } catch (RuntimeException e) {
+                    if (round > 0 && job.analyzed > 0) {
+                        // A later batch could not reach Gmail (for example a timeout): keep what
+                        // is already saved and let the next scheduled check continue.
+                        log.warn("Inbox analysis job {} stopped early: {}", job.id, e.getMessage());
+                        break;
+                    }
+                    throw e;
+                }
                 boolean progressed = job.analyzed > analyzedBefore;
                 if (job.remaining == 0 || !progressed) {
                     break;

@@ -108,7 +108,12 @@ public class TriageService {
     @Transactional
     public List<MailTriage> analyzeNew(String requestedModel, AnalyzeProgress progress) {
         String model = resolveModel(requestedModel);
-        var headers = gmail.listInbox(props.inbox().query(), props.inbox().maxMessages());
+        // Threads whose newest message is already cached are not fetched again.
+        Map<String, String> cachedMessageIds = new java.util.HashMap<>();
+        for (MailTriage cached : repository.findAll()) {
+            cachedMessageIds.put(cached.getThreadId(), Objects.toString(cached.getLastMessageId(), ""));
+        }
+        var headers = gmail.listInbox(props.inbox().query(), props.inbox().maxMessages(), cachedMessageIds);
         if (headers.isEmpty()) {
             progress.onPlan(0, 0, 0);
             // Clear stale cache when inbox is empty.

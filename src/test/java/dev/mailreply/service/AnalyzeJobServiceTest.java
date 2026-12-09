@@ -91,6 +91,47 @@ class AnalyzeJobServiceTest {
     }
 
     @Test
+    void olderRunsStayAvailableAfterANewerOneStarts() {
+        TriageService triage = mock(TriageService.class);
+        when(triage.analyzeNew(anyString(), any(AnalyzeProgress.class))).thenAnswer(invocation -> {
+            AnalyzeProgress progress = invocation.getArgument(1);
+            progress.onPlan(0, 0, 0);
+            return List.of();
+        });
+
+        service = new AnalyzeJobService(triage, properties());
+        String first = service.start(null).id();
+        awaitFinished();
+        String second = service.startBackground().id();
+
+        org.junit.jupiter.api.Assertions.assertNotEquals(first, second);
+        assertEquals(first, service.get(first).id());
+    }
+
+    @Test
+    void aLaterBatchFailureKeepsEarlierProgress() {
+        TriageService triage = mock(TriageService.class);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        when(triage.analyzeNew(anyString(), any(AnalyzeProgress.class))).thenAnswer(invocation -> {
+            AnalyzeProgress progress = invocation.getArgument(1);
+            if (calls.incrementAndGet() == 1) {
+                progress.onPlan(4, 2, 2);
+                progress.onProgress(2, 2, 2, "x");
+                return List.of();
+            }
+            throw new dev.mailreply.exception.GmailException("Read timed out");
+        });
+
+        service = new AnalyzeJobService(triage, properties());
+        service.start(null);
+
+        AnalyzeJobDto finished = awaitFinished();
+        assertEquals("DONE", finished.status());
+        assertEquals(2, finished.analyzed());
+        assertEquals(2, finished.remaining());
+    }
+
+    @Test
     void secondStartJoinsTheRunningJob() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
         TriageService triage = mock(TriageService.class);

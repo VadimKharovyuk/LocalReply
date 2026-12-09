@@ -35,6 +35,28 @@ function initTabs() {
     });
 }
 
+/**
+ * The server checks Gmail in the background (see InboxPoller). Here the list is refreshed
+ * from the cache every 30 s, and a running background analysis shows its progress.
+ */
+function startAutoRefresh() {
+    const tick = async () => {
+        if (!state.authorized || state.busy || document.hidden) return;
+        try {
+            if (!state.analyzing) {
+                await restoreJob();
+            }
+            await loadInbox();
+        } catch (_) {
+            // Best effort: the next tick tries again.
+        }
+    };
+    setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) tick();
+    });
+}
+
 async function init() {
     setUnauthorizedHandler(handleUnauthorized);
 
@@ -115,6 +137,7 @@ async function init() {
         await withBusy("Завантажую кеш…", loadInbox);
         await restoreJob();
     }
+    startAutoRefresh();
 }
 
 init();
