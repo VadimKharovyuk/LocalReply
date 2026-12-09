@@ -39,8 +39,9 @@ public class ReplyService {
             4. Write in the first person as the user, concisely, without mentioning that you
                are an AI.
             5. Do not add links that are not in <my_notes>.
-            6. Reply in the requested language; if none is requested, use the language of the
-               last incoming message.
+            6. Reply in the language given in "Language:" of the task, even though these
+               instructions are in English. Disclaimers and signatures in other languages
+               do not change it.
 
             Return only JSON: {"draft": string, "missing_info": string[]}.
             """;
@@ -80,7 +81,7 @@ public class ReplyService {
 
         Tone effectiveTone = tone == null ? Tone.NEUTRAL : tone;
         String effectiveLanguage = language == null || language.isBlank()
-                ? "same as the last incoming message"
+                ? detectLanguage(thread)
                 : language.strip();
 
         String userPrompt = """
@@ -111,6 +112,21 @@ public class ReplyService {
         return new ReplyDraft(
                 draft.draft() == null ? "" : draft.draft(),
                 draft.missingInfo());
+    }
+
+    /**
+     * Language of the latest incoming message; the English system prompt and English
+     * disclaimers in the thread must not decide it.
+     */
+    private static String detectLanguage(ThreadView thread) {
+        List<ThreadMessage> messages = thread.messages();
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (!messages.get(i).fromMe()) {
+                String detected = LanguageHint.detect(messages.get(i).text());
+                return detected != null ? detected : "same as the last incoming message";
+            }
+        }
+        return "same as the last incoming message";
     }
 
     /**

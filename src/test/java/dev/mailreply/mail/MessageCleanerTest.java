@@ -37,4 +37,30 @@ class MessageCleanerTest {
         assertEquals("", cleaner.clean(null, 100));
         assertEquals("", cleaner.clean("   \n ", 100));
     }
+
+    @Test
+    void removesWrappedGmailHeaderAndSignatureWithDisclaimer() {
+        String raw = """
+                Вадиме, зорієнтуйте, будь ласка, коли зможете оновити інформацію?
+
+                вт, 24 нояб. 2026 г. в 16:52, Марія <
+                marija@example.ua>:
+
+                > Добрий день.
+
+                --
+
+                З повагою, Марія
+
+                This email and any files transmitted with it are confidential information.
+                """;
+
+        assertEquals("Вадиме, зорієнтуйте, будь ласка, коли зможете оновити інформацію?",
+                cleaner.clean(raw, 1000));
+    }
+
+    @Test
+    void cutsEverythingAfterSignatureDelimiter() {
+        assertEquals("Thanks!", cleaner.clean("Thanks!\n-- \nJohn\nCEO", 1000));
+    }
 }
