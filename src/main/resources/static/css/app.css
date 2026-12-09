@@ -96,21 +96,36 @@ header.top .subtitle {
 .thread-head { display: flex; gap: 12px; align-items: baseline; padding: 16px 24px; border-bottom: 1px solid var(--hairline); }
 .thread-head h2 { font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
 .thread-head .count { margin-left: auto; white-space: nowrap; font: 400 12px/1 var(--font-geist-mono); text-transform: uppercase; color: var(--color-warm-granite); }
-.messages { max-height: 52vh; overflow: auto; padding: 4px 24px 16px; }
+.messages { max-height: 34vh; min-height: 96px; overflow: auto; padding: 4px 24px 16px; }
 .message { padding: 16px 0; border-bottom: 1px solid var(--hairline); }
 .message:last-child { border-bottom: 0; }
 .message-meta { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; color: var(--color-warm-granite); }
 .message-meta .name { color: var(--color-bone); font-weight: 500; }
 .message pre { margin: 0; font: 13.5px/1.55 var(--font-geist-mono); color: var(--color-pale-stone); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.reply-panel, .chat-panel { padding: 24px; }
-.hint { color: var(--color-warm-granite); font-size: 14px; margin: 8px 0 16px; }
-.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+/* Tabs: reply / bot share one panel so the right side fits on one screen. */
+.tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--hairline); }
+.tab {
+    background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+    padding: 14px 12px 12px; margin-bottom: -1px;
+    font: 400 12px/1 var(--font-geist-mono); letter-spacing: .04em; text-transform: uppercase;
+    color: var(--color-warm-granite);
+}
+.tab:hover:not(:disabled) { background: transparent; color: var(--color-bone); }
+.tab.selected { color: var(--color-bone); border-bottom-color: var(--color-signal-orange); }
+.tab-pane { padding: 20px 24px 24px; }
+.field-label {
+    display: block; margin-bottom: 8px;
+    font: 400 12px/1 var(--font-geist-mono); text-transform: uppercase; color: var(--color-warm-granite);
+}
+#notes { min-height: 96px; }
+.generate-btn { margin-left: auto; }
+.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .controls label { font: 400 12px/1 var(--font-geist-mono); text-transform: uppercase; color: var(--color-warm-granite); }
 .controls select { width: auto; min-width: 150px; }
 .controls input[type="text"] { width: auto; min-width: 190px; flex: 1; }
 
-.voice-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.voice-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
 .voice-row label { font: 400 12px/1 var(--font-geist-mono); text-transform: uppercase; color: var(--color-warm-granite); }
 .voice-row select { width: auto; min-width: 130px; padding: 6px 10px; font-size: 13px; }
 .voice-btn { padding: 6px 12px; font-size: 13px; }
@@ -123,10 +138,10 @@ header.top .subtitle {
 .voice-status { font-size: 13px; color: var(--color-warm-granite); }
 .voice-status[data-kind="listening"] { color: var(--color-signal-orange); }
 .voice-status[data-kind="error"] { color: var(--color-signal-orange); }
-.voice-hint { color: var(--color-graphite-mid); font-size: 12px; margin: 0 0 12px; }
+.voice-hint { margin-left: auto; color: var(--color-warm-granite); font-size: 12px; cursor: help; }
 
-.draft-box { margin-top: 16px; }
-.draft-box textarea { min-height: 210px; font: 14px/1.55 var(--font-geist-mono); }
+.draft-box { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--hairline); }
+.draft-box textarea { min-height: 170px; font: 14px/1.55 var(--font-geist-mono); }
 .draft-actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
 .activity { color: var(--color-warm-granite); font-size: 13px; min-height: 18px; }
 .missing { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--color-signal-orange); color: var(--color-signal-orange); font-size: 14px; }
@@ -147,7 +162,7 @@ header.top .subtitle {
 .auth-panel b { color: var(--color-bone); font-weight: 500; }
 
 .chat-messages {
-    height: 240px; overflow-y: auto; margin: 16px 0 12px; padding: 12px;
+    height: 300px; overflow-y: auto; margin: 0 0 12px; padding: 12px;
     border: 1px solid var(--hairline); border-radius: var(--radius-sm);
     display: flex; flex-direction: column; gap: 8px;
 }

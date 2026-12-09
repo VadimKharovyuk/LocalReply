@@ -94,69 +94,78 @@
             </div>
         </div>
 
-        <div class="panel reply-panel">
-            <h2>Чернетка відповіді</h2>
-            <p class="hint">Опишіть своїми словами, що відповісти. Модель використає лише факти з переписки та ваших нотаток.</p>
-            <div class="voice-row">
-                <label for="voiceLang">Голосове введення</label>
-                <select id="voiceLang" aria-label="Мова розпізнавання мовлення">
-                    <option value="uk-UA" selected>Українська</option>
-                    <option value="ru-RU">Русский</option>
-                </select>
-                <button id="voiceBtn" class="voice-btn" type="button" aria-pressed="false"
-                        title="Диктувати нотатку замість набору тексту">
-                    <svg class="voice-icon voice-icon-mic" viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                         stroke-linejoin="round" aria-hidden="true" focusable="false">
-                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                        <line x1="12" y1="19" x2="12" y2="23"></line>
-                        <line x1="8" y1="23" x2="16" y2="23"></line>
-                    </svg>
-                    <svg class="voice-icon voice-icon-stop" viewBox="0 0 24 24" fill="currentColor"
-                         aria-hidden="true" focusable="false">
-                        <rect x="6" y="6" width="12" height="12" rx="2"></rect>
-                    </svg>
-                    <span data-voice-label>Наговорити</span>
-                </button>
-                <span id="voiceStatus" class="voice-status" role="status" aria-live="polite" hidden></span>
+        <div class="panel tabs-panel">
+            <div class="tabs" role="tablist" aria-label="Робота з листом">
+                <button id="tabReply" class="tab selected" type="button" role="tab"
+                        aria-selected="true" aria-controls="paneReply" data-tab="reply">Відповідь</button>
+                <button id="tabChat" class="tab" type="button" role="tab"
+                        aria-selected="false" aria-controls="paneChat" data-tab="chat">Бот</button>
             </div>
-            <div class="voice-hint">Аудіо розпізнає браузер: Chrome/Edge — сервіс Google, Safari — Apple. LocalReply отримує лише готовий текст.</div>
-            <textarea id="notes" placeholder="Наприклад: подякувати, підтвердити зустріч у четвер о 15:00, попросити рахунок."></textarea>
-            <div class="controls">
-                <label for="tone">Тон</label>
-                <select id="tone">
-                    <option value="NEUTRAL" selected>Діловий</option>
-                    <option value="FORMAL">Формальний</option>
-                    <option value="FRIENDLY">Дружній</option>
-                    <option value="SHORT">Максимально коротко</option>
-                </select>
-                <label for="language">Мова</label>
-                <input id="language" type="text" placeholder="мова останнього листа" autocomplete="off">
-                <button id="generateBtn" class="primary" type="button">Скласти відповідь</button>
-            </div>
-            <div id="missing" class="missing" hidden></div>
-            <div class="draft-box">
-                <textarea id="draft" placeholder="Тут з’явиться чернетка…"></textarea>
-                <div class="draft-actions">
-                    <button id="copyBtn" type="button">Скопіювати</button>
-                    <span id="activity" class="activity"></span>
+
+            <div id="paneReply" class="tab-pane" role="tabpanel" aria-labelledby="tabReply">
+                <label class="field-label" for="notes">Що відповісти</label>
+                <textarea id="notes" placeholder="Своїми словами: подякувати, підтвердити зустріч у четвер о 15:00, попросити рахунок. Модель використає лише факти з переписки та цих нотаток."></textarea>
+                <div class="voice-row">
+                    <button id="voiceBtn" class="voice-btn" type="button" aria-pressed="false"
+                            title="Диктувати нотатку замість набору тексту. Аудіо розпізнає браузер (Chrome/Edge — сервіс Google, Safari — Apple); LocalReply отримує лише готовий текст.">
+                        <svg class="voice-icon voice-icon-mic" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                             stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                            <line x1="12" y1="19" x2="12" y2="23"></line>
+                            <line x1="8" y1="23" x2="16" y2="23"></line>
+                        </svg>
+                        <svg class="voice-icon voice-icon-stop" viewBox="0 0 24 24" fill="currentColor"
+                             aria-hidden="true" focusable="false">
+                            <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                        </svg>
+                        <span data-voice-label>Наговорити</span>
+                    </button>
+                    <select id="voiceLang" aria-label="Мова розпізнавання мовлення">
+                        <option value="uk-UA" selected>Українська</option>
+                        <option value="ru-RU">Русский</option>
+                    </select>
+                    <span id="voiceStatus" class="voice-status" role="status" aria-live="polite" hidden></span>
+                    <span class="voice-hint" title="Аудіо розпізнає браузер: Chrome/Edge — сервіс Google, Safari — Apple. LocalReply отримує лише готовий текст.">ⓘ про голос</span>
+                </div>
+
+                <div class="controls">
+                    <label for="tone">Тон</label>
+                    <select id="tone">
+                        <option value="NEUTRAL" selected>Діловий</option>
+                        <option value="FORMAL">Формальний</option>
+                        <option value="FRIENDLY">Дружній</option>
+                        <option value="SHORT">Максимально коротко</option>
+                    </select>
+                    <label for="language">Мова</label>
+                    <input id="language" type="text" placeholder="як у листа" autocomplete="off">
+                    <button id="generateBtn" class="primary generate-btn" type="button">Скласти відповідь</button>
+                </div>
+                <div id="missing" class="missing" hidden></div>
+
+                <div class="draft-box">
+                    <label class="field-label" for="draft">Чернетка</label>
+                    <textarea id="draft" placeholder="Тут з’явиться чернетка…"></textarea>
+                    <div class="draft-actions">
+                        <button id="copyBtn" type="button">Скопіювати</button>
+                        <span id="activity" class="activity"></span>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <div class="panel chat-panel">
-            <h2>Діалог з ботом</h2>
-            <div id="chatMessages" class="chat-messages">
-                <div class="empty">Оберіть лист і поставте запитання нижче.</div>
+            <div id="paneChat" class="tab-pane" role="tabpanel" aria-labelledby="tabChat" hidden>
+                <div id="chatMessages" class="chat-messages">
+                    <div class="empty">Оберіть лист і поставте запитання нижче.</div>
+                </div>
+                <div class="chat-quick">
+                    <button id="actionsBtn" class="ghost" type="button">Що від мене потрібно?</button>
+                </div>
+                <form id="chatForm" class="chat-input-row">
+                    <input id="chatInput" type="text" autocomplete="off" placeholder="Ваше запитання до листа…" />
+                    <button id="sendChatBtn" class="primary" type="submit">Надіслати</button>
+                </form>
             </div>
-            <div class="chat-quick">
-                <button id="actionsBtn" class="ghost" type="button">Що від мене потрібно?</button>
-            </div>
-            <form id="chatForm" class="chat-input-row">
-                <input id="chatInput" type="text" autocomplete="off" placeholder="Ваше запитання до листа…" />
-                <button id="sendChatBtn" class="primary" type="submit">Надіслати</button>
-            </form>
         </div>
     </section>
 </main>

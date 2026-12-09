@@ -11,6 +11,29 @@ import { copyDraft, generateReply } from "./reply.js";
 import { askActions, sendChatQuestion } from "./chat.js";
 import { hideDigest, showDigest } from "./digest.js";
 
+/** Reply / Bot tabs on the right side. */
+function initTabs() {
+    const tabs = document.querySelectorAll(".tabs .tab");
+    const show = (name) => {
+        tabs.forEach((tab) => {
+            const active = tab.dataset.tab === name;
+            tab.classList.toggle("selected", active);
+            tab.setAttribute("aria-selected", String(active));
+            tab.tabIndex = active ? 0 : -1;
+            $(tab.getAttribute("aria-controls")).hidden = !active;
+        });
+    };
+    tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => show(tab.dataset.tab));
+        tab.addEventListener("keydown", (event) => {
+            if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+            const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+            show(next.dataset.tab);
+            next.focus();
+        });
+    });
+}
+
 async function init() {
     setUnauthorizedHandler(handleUnauthorized);
 
@@ -47,6 +70,7 @@ async function init() {
     $("digestHours").addEventListener("change", showDigest);
     $("digestClose").addEventListener("click", hideDigest);
     $("modelSelect").addEventListener("change", rememberSelectedModel);
+    initTabs();
 
     state.voiceInput = createVoiceInput({
         textarea: $("notes"),
